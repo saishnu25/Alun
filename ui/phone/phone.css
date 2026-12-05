@@ -1,0 +1,27 @@
+:root { --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; overscroll-behavior: none;
+  font: 14px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; touch-action: manipulation; }
+html, body { position: fixed; inset: 0; width: 100%; max-width: 100%; }
+#app { position: absolute; inset: 0; width: 100%; max-width: 100%; overflow: hidden; display: flex; flex-direction: column; padding: var(--st) var(--sr) var(--sb) var(--sl); }
+#bar { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; flex: none; color: var(--muted); font-size: 12px; }
+.spacer { flex: 1; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hot); }
+.dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+#host { color: var(--text); font-weight: 600; }
+#profile { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; padding: 2px 6px; }
+#profile[hidden] { display: none; }
+#stage { flex: 1; min-height: 0; min-width: 0; width: 100%; padding: 0 5px 5px; position: relative; overflow: hidden; }
+#stage > .lay { position: absolute; inset: 0 5px 5px; width: auto; height: auto; }
+
+#toast { position: fixed; left: 50%; bottom: calc(10px + var(--sb)); transform: translateX(-50%); background: #2a1118; border: 1px solid var(--hot); color: #ffc2d2; padding: 6px 12px; border-radius: 10px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.show { opacity: 1; }
+
+#login { position: fixed; inset: 0; background: var(--bg); display: grid; place-items: center; z-index: 10; }
+#login[hidden] { display: none; }
+#loginform { width: min(320px, 86vw); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; text-align: center; }
+#loginform h2 { margin: 0; font-size: 22px; }
+#loginform p { margin: 0; color: var(--muted); font-size: 13px; }
+#loginform input { width: 100%; min-width: 0; font: inherit; font-size: 22px; text-align: center; letter-spacing: .3em; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); user-select: text; -webkit-user-select: text; }
+#loginform button { width: 100%; font: inherit; font-weight: 600; padding: 11px; border-radius: 12px; border: 0; background: var(--cpu); color: #04101f; }
+.err { color: var(--hot) !important; min-height: 1em; }

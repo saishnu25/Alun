@@ -1,0 +1,365 @@
+/* Shared widget renderer: used by the phone display AND the editor preview. */
+
+export const TYPES = {
+  cpu: { label: 'CPU', w: 3, h: 2 },
+  gpu: { label: 'GPU', w: 3, h: 2 },
+  graph: { label: 'Load graph', w: 6, h: 2 },
+  ram: { label: 'RAM', w: 3, h: 1 },
+  vram: { label: 'VRAM', w: 3, h: 1 },
+  net: { label: 'Network', w: 3, h: 1 },
+  disk: { label: 'Disk', w: 3, h: 1 },
+  temps: { label: 'Temperatures', w: 3, h: 1 },
+  sensor: { label: 'Any sensor', w: 2, h: 1 },
+  clock: { label: 'Clock', w: 3, h: 1 },
+  label: { label: 'Text label', w: 3, h: 1 },
+  deck: { label: 'Button deck', w: 6, h: 4 },
+  fps: { label: 'FPS', w: 3, h: 2 },
+};
+
+export const history = { cpu: [], gpu: [], len: 90 };
+export function pushHistory(s) {
+  const add = (a, v) => { a.push(v); if (a.length > history.len) a.shift(); };
+  add(history.cpu, s.cpu ? s.cpu.load : null);
+  add(history.gpu, s.gpu ? s.gpu.load : null);
+}
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const gb = (b) => (b / 2 ** 30).toFixed(1);
+const dash = '–';
+
+export function fmtRate(b) {
+  if (b == null) return dash;
+  const u = ['B/s', 'KB/s', 'MB/s', 'GB/s']; let i = 0;
+  while (b >= 1024 && i < 3) { b /= 1024; i++; }
+  return (b >= 100 || i === 0 ? b.toFixed(0) : b.toFixed(1)) + ' ' + u[i];
+}
+export function fmtTemp(c, units) {
+  if (c == null) return dash;
+  return units && units.temp === 'F' ? Math.round(c * 9 / 5 + 32) + '°F' : Math.round(c) + '°C';
+}
+const heat = (c) => (c == null ? '' : c >= 90 ? 'hot' : c >= 80 ? 'warn' : '');
+const loadColor = (v, base) => (v >= 95 ? 'var(--hot)' : v >= 85 ? 'var(--warn)' : base);
+
+/* ---------- icons ---------- */
+export function iconUrl(icon) {
+  const m = /^(lucide|brand):([\w-]+)$/.exec(icon || '');
+  return m ? `/icons/${m[1] === 'brand' ? 'brands' : 'lucide'}/${m[2]}.svg` : null;
+}
+export function iconHtml(icon) {
+  const url = iconUrl(icon);
+  if (url) return `<span class="ico" style="--m:url(${url})"></span>`;
+  return `<span class="emo">${esc(icon || '')}</span>`;
+}
+
+/* ---------- theme ---------- */
+export function applyTheme(el, t) {
+  if (!t) return;
+  const s = el.style;
+  s.setProperty('--bg', t.bg); s.setProperty('--card', t.card); s.setProperty('--text', t.text);
+  s.setProperty('--cpu', t.cpu); s.setProperty('--gpu', t.gpu);
+  // derived colours must be computed on THIS element (not :root) so they follow the theme
+  s.setProperty('--muted', 'color-mix(in srgb, var(--text) 52%, var(--bg))');
+  s.setProperty('--line', 'color-mix(in srgb, var(--text) 12%, var(--card))');
+  s.setProperty('--card2', 'color-mix(in srgb, var(--text) 8%, var(--card))');
+  if (el.dataset) el.dataset.mode = t.mode || 'dark';
+}
+
+/* ---------- widgets ---------- */
+const ringSvg = '<svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15.9"/><circle class="fg" cx="18" cy="18" r="15.9" pathLength="100" stroke-dasharray="0 100"/></svg>';
+
+function root(type, w, extra = '') {
+  const el = document.createElement('div');
+  el.className = `w w-${type}`;
+  if (w.opts && w.opts.color) el.style.setProperty('--accent', w.opts.color);
+  el.innerHTML = extra;
+  return el;
+}
+const $ = (el, s) => el.querySelector(s);
+
+function ringWidget(type, w, ctx) {
+  const isGpu = type === 'gpu';
+  const el = root(type, w, `<div class="ringw"><div class="ring">${ringSvg}<b class="rv">${dash}</b></div>
+    <div class="meta"><h3 class="ttl"></h3><div class="big t">${dash}</div><div class="sub s"></div></div></div>`);
+  if (!w.opts.color) el.style.setProperty('--accent', isGpu ? 'var(--gpu)' : 'var(--cpu)');
+  const ttl = $(el, '.ttl'), fg = $(el, '.fg'), rv = $(el, '.rv'), t = $(el, '.t'), sub = $(el, '.s');
+  ttl.textContent = w.opts.title || (isGpu ? 'GPU' : 'CPU');
+  return {
+    el,
+    update(s) {
+      const d = isGpu ? s.gpu : s.cpu;
+      if (!d) { rv.textContent = dash; t.textContent = dash; sub.textContent = isGpu ? 'no GPU data' : ''; fg.setAttribute('stroke-dasharray', '0 100'); return; }
+      const v = d.load;
+      rv.textContent = v == null ? dash : Math.round(v) + '%';
+      fg.setAttribute('stroke-dasharray', `${Math.max(0, Math.min(100, v || 0))} 100`);
+      fg.style.stroke = loadColor(v || 0, 'var(--accent)');
+      t.textContent = fmtTemp(d.temp, ctx.units);
+      t.className = 'big t ' + heat(d.temp);
+      if (isGpu && !w.opts.title && d.name) ttl.textContent = d.name.replace(/NVIDIA |GeForce |AMD |Radeon /g, '');
+      // one line per group so nothing wraps awkwardly: clock on the first line, power (and fan) below it
+      const lines = [];
+      if (isGpu) {
+        if (d.clock) lines.push(`<b>${Math.round(d.clock)}</b> MHz`);
+        const l2 = [];
+        if (d.power) l2.push(`<b>${Math.round(d.power)}</b> W`);
+        if (d.fan != null) l2.push(`fan <b>${d.fan}</b>%`);
+        if (l2.length) lines.push(l2.join(' · '));
+      } else {
+        if (d.freq) lines.push(`<b>${(d.freq / 1000).toFixed(2)}</b> GHz`);
+        if (d.power) lines.push(`<b>${Math.round(d.power)}</b> W`);
+        if (d.temp == null) lines.push('no temp sensor');
+      }
+      sub.innerHTML = lines.map((l) => `<span class="ln">${l}</span>`).join('');
+    },
+  };
+}
+
+function barWidget(type, w) {
+  const name = { ram: 'RAM', vram: 'VRAM' }[type];
+  const el = root(type, w, `<h3 class="ttl">${esc(w.opts.title || name)}</h3><div class="track"><div class="fill"></div></div><div class="sub s"></div>`);
+  if (!w.opts.color) el.style.setProperty('--accent', type === 'vram' ? 'var(--gpu)' : 'var(--cpu)');
+  const fill = $(el, '.fill'), sub = $(el, '.s');
+  return {
+    el,
+    update(s) {
+      const d = type === 'ram' ? s.ram : s.gpu && s.gpu.mem_total ? { used: s.gpu.mem_used, total: s.gpu.mem_total, pct: (s.gpu.mem_used / s.gpu.mem_total) * 100 } : null;
+      if (!d) { fill.style.width = '0'; sub.textContent = type === 'vram' ? 'no data' : ''; return; }
+      fill.style.width = d.pct + '%';
+      sub.innerHTML = `<b>${gb(d.used)}</b> / ${gb(d.total)} GB`;
+    },
+  };
+}
+
+function ioWidget(type, w) {
+  const isNet = type === 'net';
+  const el = root(type, w, `<h3 class="ttl">${esc(w.opts.title || (isNet ? 'Network' : 'Disk'))}</h3>
+    <div class="io"><span class="up">${isNet ? '▲' : 'R'} <b class="a">${dash}</b></span><span class="dn">${isNet ? '▼' : 'W'} <b class="b">${dash}</b></span></div>${isNet ? '' : '<div class="sub s"></div>'}`);
+  const a = $(el, '.a'), b = $(el, '.b'), s2 = $(el, '.s');
+  return {
+    el,
+    update(s) {
+      if (isNet) { a.textContent = fmtRate(s.net.up); b.textContent = fmtRate(s.net.down); }
+      else { a.textContent = fmtRate(s.disk.read); b.textContent = fmtRate(s.disk.write); if (s2) s2.textContent = s.disk.pct == null ? '' : `${Math.round(s.disk.pct)}% used`; }
+    },
+  };
+}
+
+function tempsWidget(w, ctx) {
+  const el = root('temps', w, `<div class="two"><div><h3>CPU</h3><div class="big c">${dash}</div></div><div><h3>GPU</h3><div class="big g">${dash}</div></div></div>`);
+  const c = $(el, '.c'), g = $(el, '.g');
+  return {
+    el,
+    update(s) {
+      const ct = s.cpu && s.cpu.temp, gt = s.gpu && s.gpu.temp;
+      c.textContent = fmtTemp(ct, ctx.units); c.className = 'big c ' + heat(ct);
+      g.textContent = fmtTemp(gt, ctx.units); g.className = 'big g ' + heat(gt);
+    },
+  };
+}
+
+function fpsWidget(w) {
+  const el = root('fps', w, `<h3 class="ttl">${esc(w.opts.title || 'FPS')}</h3><div class="big v">${dash}</div><div class="sub s1"></div><div class="sub s2"></div>`);
+  if (!w.opts.color) el.style.setProperty('--accent', 'var(--cpu)');
+  const v = $(el, '.v'), s1 = $(el, '.s1'), s2 = $(el, '.s2');
+  return {
+    el,
+    update(s) {
+      const f = s.fps, st = s.status || {};
+      if (f) {
+        v.textContent = String(Math.round(f.fps));
+        s1.innerHTML = f.low1 ? `1% low <b>${Math.round(f.low1)}</b>${f.ms ? ` · <b>${f.ms}</b> ms` : ''}` : '';
+        s2.textContent = f.process;
+      } else {
+        v.textContent = dash;
+        s2.textContent = '';
+        s1.textContent = st.source !== 'helper' ? 'needs the sensor helper' : !st.fpsSupported ? 'update the sensor helper' : st.fpsError ? 'could not start: admin?' : 'waiting for a game…';
+      }
+    },
+  };
+}
+
+function sensorWidget(w, ctx) {
+  const el = root('sensor', w, `<h3 class="ttl"></h3><div class="big v">${dash}</div><div class="track thin"><div class="fill"></div></div>`);
+  if (!w.opts.color) el.style.setProperty('--accent', 'var(--cpu)');
+  const ttl = $(el, '.ttl'), v = $(el, '.v'), fill = $(el, '.fill');
+  const guess = (w.opts.sensorId || '').split(' / ').slice(-1)[0] || 'Sensor';
+  ttl.textContent = w.opts.title || guess;
+  return {
+    el,
+    update(s) {
+      const d = s.sensors && s.sensors[w.opts.sensorId];
+      if (!d) { v.textContent = w.opts.sensorId ? dash : 'pick a sensor'; fill.style.width = '0'; return; }
+      let val = d.v, unit = w.opts.unit || d.u;
+      if (d.u === '°C' && !w.opts.unit) { v.textContent = fmtTemp(val, ctx.units); v.className = 'big v ' + heat(val); }
+      else { v.textContent = val.toFixed(w.opts.decimals || 0) + (unit ? ' ' + unit : ''); v.className = 'big v'; }
+      fill.style.width = Math.max(0, Math.min(100, (val / (w.opts.max || 100)) * 100)) + '%';
+    },
+  };
+}
+
+function clockWidget(w) {
+  const el = root('clock', w, '<div class="clk"><div class="big tm"></div><div class="sub dt"></div></div>');
+  const tm = $(el, '.tm'), dt = $(el, '.dt');
+  const tick = () => {
+    const d = new Date();
+    const o = { hour: '2-digit', minute: '2-digit', hour12: !!w.opts.hour12 };
+    if (w.opts.seconds) o.second = '2-digit';
+    tm.textContent = d.toLocaleTimeString([], o);
+    dt.textContent = w.opts.date === false ? '' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+  tick();
+  const id = setInterval(tick, 1000);
+  return { el, update() {}, destroy() { clearInterval(id); } };
+}
+
+function labelWidget(w) {
+  const el = root('label', w, '<div class="lbl"></div>');
+  const l = $(el, '.lbl');
+  l.textContent = w.opts.text || 'Label';
+  l.style.setProperty('--sz', w.opts.size || 3);
+  return { el, update() {} };
+}
+
+function graphWidget(w) {
+  const el = root('graph', w, '<canvas></canvas><div class="legend"></div>');
+  const cv = $(el, 'canvas'), legend = $(el, '.legend');
+  const series = w.opts.series && w.opts.series.length ? w.opts.series : ['cpu', 'gpu'];
+  legend.innerHTML = series.map((s) => `<i class="l-${s}"></i>${s.toUpperCase()}`).join(' ');
+  const draw = () => {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const x = cv.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    const cs = getComputedStyle(el);
+    x.strokeStyle = cs.getPropertyValue('--line').trim() || '#222a37'; x.lineWidth = 1;
+    [0.25, 0.5, 0.75].forEach((f) => { x.beginPath(); x.moveTo(0, H * f); x.lineTo(W, H * f); x.stroke(); });
+    const colors = { cpu: cs.getPropertyValue('--cpu').trim() || '#6ea8fe', gpu: cs.getPropertyValue('--gpu').trim() || '#a8cbff' };
+    for (const sName of series) {
+      const arr = history[sName];
+      x.beginPath(); x.strokeStyle = colors[sName]; x.lineWidth = 2; x.lineJoin = 'round';
+      let started = false;
+      arr.forEach((v, i) => {
+        if (v == null) { started = false; return; }
+        const px = W - (arr.length - 1 - i) * (W / (history.len - 1));
+        const py = H - 3 - (v / 100) * (H - 6);
+        if (!started) { x.moveTo(px, py); started = true; } else x.lineTo(px, py);
+      });
+      x.stroke();
+    }
+  };
+  const ro = new ResizeObserver(draw); ro.observe(cv);
+  return { el, update: draw, destroy() { ro.disconnect(); } };
+}
+
+const deckPage = new Map(); // widget id -> page index (survives re-render)
+
+function deckWidget(w, ctx) {
+  const el = root('deck', w, '<nav class="tabs"></nav><div class="grid"></div>');
+  const tabs = $(el, '.tabs'), grid = $(el, '.grid');
+  const pages = w.opts.pages || [];
+  let armed = null, armTimer = null;
+  const keyEls = new Map();
+
+  const disarm = () => {
+    clearTimeout(armTimer);
+    if (armed) { armed.el.classList.remove('armed'); $(armed.el, '.lb').textContent = armed.label; armed = null; }
+  };
+  function draw() {
+    disarm(); keyEls.clear();
+    let pi = deckPage.get(w.id) || 0; if (pi >= pages.length) pi = 0;
+    tabs.innerHTML = '';
+    tabs.style.display = pages.length > 1 ? '' : 'none';
+    pages.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.textContent = p.name; b.className = i === pi ? 'on' : '';
+      b.onclick = (e) => { e.stopPropagation(); deckPage.set(w.id, i); draw(); };
+      tabs.appendChild(b);
+    });
+    const dc = w.opts.cols || 4, nb = pages[pi] ? pages[pi].buttons.length : 0;
+    grid.style.gridTemplateColumns = `repeat(${dc}, minmax(0, 1fr))`;
+    el.style.setProperty('--dc', dc);
+    el.style.setProperty('--dr', Math.max(1, Math.ceil(nb / dc)));
+    el.style.setProperty('--tabh', pages.length > 1 ? '34px' : '0px');
+    grid.innerHTML = '';
+    for (const b of (pages[pi] ? pages[pi].buttons : [])) {
+      const k = document.createElement('button');
+      k.className = 'key' + (b.color ? ' tint' : '');
+      if (b.color) k.style.setProperty('--tint', b.color);
+      k.innerHTML = `<span class="ic">${iconHtml(b.icon)}</span><span class="lb"></span>`;
+      $(k, '.lb').textContent = b.label || '';
+      k.onclick = (e) => {
+        if (ctx.preview) return;
+        e.stopPropagation();
+        if (b.confirm) {
+          if (!armed || armed.id !== b.id) {
+            disarm(); armed = { id: b.id, el: k, label: b.label || '' };
+            k.classList.add('armed'); $(k, '.lb').textContent = 'Tap again';
+            armTimer = setTimeout(disarm, 3000); return;
+          }
+          disarm();
+        }
+        ctx.press && ctx.press(b.id);
+      };
+      keyEls.set(b.id, k);
+      grid.appendChild(k);
+    }
+  }
+  draw();
+  return {
+    el, update() {},
+    flash(id, ok) {
+      const k = keyEls.get(id); if (!k) return false;
+      k.classList.add(ok ? 'ok' : 'bad'); setTimeout(() => k.classList.remove('ok', 'bad'), 450); return true;
+    },
+    destroy() { clearTimeout(armTimer); },
+  };
+}
+
+export function createWidget(w, ctx) {
+  w.opts = w.opts || {};
+  switch (w.type) {
+    case 'cpu': case 'gpu': return ringWidget(w.type, w, ctx);
+    case 'ram': case 'vram': return barWidget(w.type, w);
+    case 'net': case 'disk': return ioWidget(w.type, w);
+    case 'temps': return tempsWidget(w, ctx);
+    case 'sensor': return sensorWidget(w, ctx);
+    case 'fps': return fpsWidget(w);
+    case 'clock': return clockWidget(w);
+    case 'label': return labelWidget(w);
+    case 'graph': return graphWidget(w);
+    case 'deck': return deckWidget(w, ctx);
+    default: { const el = root('unknown', w, 'unknown widget'); return { el, update() {} }; }
+  }
+}
+
+/* ---------- grid placement ---------- */
+export function place(cell, w, set) {
+  const we = cell.firstElementChild; if (we && we.classList.contains('w')) we.classList.toggle('compact', w.h <= 1);
+  cell.style.left = (w.x / set.cols) * 100 + '%';
+  cell.style.top = (w.y / set.rows) * 100 + '%';
+  cell.style.width = (w.w / set.cols) * 100 + '%';
+  cell.style.height = (w.h / set.rows) * 100 + '%';
+}
+
+export function renderLayout(container, set, ctx) {
+  container.innerHTML = '';
+  container.classList.add('lay');
+  const items = [];
+  for (const w of set.widgets) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    place(cell, w, set);
+    const wd = createWidget(w, ctx);
+    cell.appendChild(wd.el);
+    place(cell, w, set);
+    container.appendChild(cell);
+    items.push({ w, cell, wd });
+  }
+  return {
+    items,
+    update(s) { items.forEach((i) => i.wd.update(s)); },
+    flash(id, ok) { items.forEach((i) => i.wd.flash && i.wd.flash(id, ok)); },
+    destroy() { items.forEach((i) => i.wd.destroy && i.wd.destroy()); container.innerHTML = ''; },
+  };
+}

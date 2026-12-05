@@ -1,0 +1,71 @@
+{
+  "name": "sinus",
+  "productName": "Sinus",
+  "version": "1.0.0",
+  "description": "PC stats + stream-deck style controls for your phone, with a built-in layout editor",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "headless": "node src/cli.js",
+    "test": "node tests/smoke.js && node tests/helper.js",
+    "dist": "npx --yes electron-builder --win"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "systeminformation": "^5.33.0",
+    "ws": "^8.18.0",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0"
+  },
+  "build": {
+    "appId": "com.saishnu.sinus",
+    "productName": "Sinus",
+    "files": [
+      "main.js",
+      "src/**/*",
+      "ui/**/*",
+      "assets/**/*",
+      "package.json",
+      "THIRD-PARTY-NOTICES.md",
+      "licenses/**/*",
+      "preload.js",
+      "LICENSE",
+      "PRIVACY.md",
+      "SECURITY.md",
+      "DISCLAIMER.md"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Sinus-Setup-${version}.exe"
+    },
+    "extraResources": [
+      {
+        "from": "helper/bin",
+        "to": "helper",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "licenses",
+        "to": "licenses"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github"
+      }
+    ]
+  },
+  "license": "MIT",
+  "author": "Saishnu Ramesh Kumar"
+}

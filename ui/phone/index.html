@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sinus">
+<meta name="theme-color" content="#1c1b1a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="/shared/widgets.css">
+<link rel="stylesheet" href="phone.css">
+<title>Sinus</title>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <span id="dot" class="dot"></span>
+    <span id="host">Sinus</span>
+    <span id="clock"></span>
+    <span class="spacer"></span>
+    <select id="profile" hidden></select>
+  </header>
+  <main id="stage"></main>
+</div>
+<div id="login" hidden>
+  <form id="loginform">
+    <h2>Sinus</h2>
+    <p>Enter the PIN shown in the Sinus app on your PC.</p>
+    <input id="pin" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="12">
+    <button type="submit">Connect</button>
+    <p id="loginerr" class="err"></p>
+  </form>
+</div>
+<div id="toast"></div>
+<script type="module" src="phone.js"></script>
+</body>
+</html>

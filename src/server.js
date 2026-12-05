@@ -1,0 +1,222 @@
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const QRCode = require('qrcode');
+const { publicLayout, findAction, sensorIds } = require('./store');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+};
+
+const isLoopback = (a) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+const safeEq = (a, b) => {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+
+function lanIps() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const i of list || []) if (i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')) out.push(i.address);
+  return out;
+}
+
+function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken }) {
+  const clients = new Set();
+  const fails = new Map(); // ip -> {n, until}
+  let running = false, timer = null;
+
+  const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  const layoutMsg = () => ({
+    t: 'layout', layout: publicLayout(store.layout), active: store.layout.activeProfile,
+    units: { temp: store.settings.tempUnit },
+  });
+  const info = () => {
+    const ips = lanIps();
+    const port = server.address() ? server.address().port : store.settings.port;
+    return { ips, port, urls: ips.map((ip) => `http://${ip}:${port}`), pin: store.settings.pin, clients: [...clients].filter((c) => c.role === 'phone').length };
+  };
+
+  async function tick() {
+    if (running) return;
+    running = true;
+    while (clients.size) {
+      const t0 = Date.now();
+      try {
+        const s = await stats.collect(sensorIds(store.layout));
+        s.status.phones = [...clients].filter((c) => c.role === 'phone').length;
+        clients.forEach((c) => send(c.ws, s));
+      } catch (e) { console.log('[stats]', e.message); }
+      await new Promise((r) => { timer = setTimeout(r, Math.max(100, store.settings.interval - (Date.now() - t0))); });
+    }
+    running = false;
+    stats.stopNet();
+  }
+  const ensureLoop = () => { if (clients.size && !running) { stats.startNet(); tick(); } };
+
+  store.on('layout', () => clients.forEach((c) => send(c.ws, layoutMsg())));
+  store.on('settings', () => clients.forEach((c) => send(c.ws, layoutMsg())));
+
+  /* ---------------- static files ---------------- */
+  function resolveStatic(p) {
+    let base, rel;
+    if (p.startsWith('/shared/')) { base = path.join(uiDir, 'shared'); rel = p.slice(8); }
+    else if (p.startsWith('/brand/')) { base = path.join(uiDir, 'brand'); rel = p.slice(7); }
+    else if (p.startsWith('/icons/')) { base = path.join(uiDir, 'icons'); rel = p.slice(7); }
+    else if (p === '/app' || p.startsWith('/app/')) { base = path.join(uiDir, 'editor'); rel = p.slice(5) || 'index.html'; }
+    else { base = path.join(uiDir, 'phone'); rel = p === '/' ? 'index.html' : p.slice(1); }
+    if (!rel || rel.endsWith('/')) rel += 'index.html';
+    const full = path.normalize(path.join(base, rel));
+    return full.startsWith(base + path.sep) ? full : null;
+  }
+
+  /* icons ship as two packs (pack-lucide.json / pack-brands.json) instead of ~6000 files */
+  const packs = {};
+  function iconSvg(set, name) {
+    if (!(set in packs)) { try { packs[set] = JSON.parse(fs.readFileSync(path.join(uiDir, 'icons', `pack-${set}.json`), 'utf8')); } catch { packs[set] = null; } }
+    const pk = packs[set];
+    return pk && Object.prototype.hasOwnProperty.call(pk, name) ? pk[name] : null;
+  }
+
+  function serveStatic(req, res, pathname) {
+    const ic = /^\/icons\/(lucide|brands)\/([\w.-]+)\.svg$/.exec(pathname);
+    if (ic) {
+      const svg = iconSvg(ic[1], ic[2]);
+      if (svg) {
+        res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(svg);
+      }
+    }
+    const file = resolveStatic(decodeURIComponent(pathname));
+    if (!file) { res.writeHead(403); return res.end(); }
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); return res.end('Not found'); }
+      const ext = path.extname(file).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Cache-Control': pathname.startsWith('/icons/') ? 'public, max-age=86400' : 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(data);
+    });
+  }
+
+  /* ---------------- admin API (this PC only) ---------------- */
+  const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  const readBody = (req) => new Promise((resolve, reject) => {
+    let n = 0; const chunks = [];
+    req.on('data', (c) => { n += c.length; if (n > 2e6) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch (e) { reject(e); } });
+  });
+
+  async function api(req, res, pathname) {
+    if (!isLoopback(req.socket.remoteAddress) || !safeEq(req.headers['x-admin'] || '', adminToken)) return json(res, 403, { error: 'forbidden' });
+    const route = `${req.method} ${pathname}`;
+    try {
+      switch (route) {
+        case 'GET /api/state':
+          return json(res, 200, { settings: store.settings, layout: store.layout, info: info(), version: require('../package.json').version, status: { lhm: lhm.ok, source: lhm.source, gpuSource: stats.gpuSource } });
+        case 'PUT /api/layout': return json(res, 200, store.setLayout(await readBody(req)));
+        case 'PUT /api/settings': return json(res, 200, store.updateSettings(await readBody(req)));
+        case 'POST /api/regenerate-pin': return json(res, 200, store.updateSettings({ pin: require('./defaults').randomPin() }));
+        case 'POST /api/reset-layout': return json(res, 200, store.setLayout(require('./defaults').defaultLayout()));
+        case 'POST /api/active': store.setActive((await readBody(req)).id); return json(res, 200, { ok: true });
+        case 'GET /api/helper': return json(res, 200, await helper.status());
+        case 'POST /api/helper': {
+          const { action } = await readBody(req);
+          try {
+            if (action === 'install') await helper.install();
+            else if (action === 'remove') await helper.remove();
+            else if (action === 'start') await helper.start();
+            else if (action === 'stop') await helper.stop();
+            else throw new Error('unknown action');
+            await new Promise((r) => setTimeout(r, 1500));
+            await lhm.poll();
+            return json(res, 200, { ok: true, status: await helper.status() });
+          } catch (e) { return json(res, 200, { ok: false, err: e.message, status: await helper.status() }); }
+        }
+        case 'GET /api/sensors': return json(res, 200, { ok: lhm.ok, sensors: lhm.list() });
+        case 'GET /api/qr': {
+          const url = info().urls[0] || `http://127.0.0.1:${store.settings.port}`;
+          return json(res, 200, { url, dataUrl: await QRCode.toDataURL(url, { margin: 1, width: 240, color: { dark: '#000000', light: '#ffffff' } }) });
+        }
+        case 'POST /api/test-action':
+          try { await actions.run((await readBody(req)).action); return json(res, 200, { ok: true }); }
+          catch (e) { return json(res, 200, { ok: false, err: e.message }); }
+        default: return json(res, 404, { error: 'not found' });
+      }
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+
+  const server = http.createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://x');
+    if (pathname.startsWith('/api/')) return api(req, res, pathname);
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    serveStatic(req, res, pathname);
+  });
+
+  /* ---------------- websocket ---------------- */
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  server.on('upgrade', (req, socket, head) => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname !== '/ws') return socket.destroy();
+    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, req, u));
+  });
+
+  function onConnection(ws, req, u) {
+    const ip = req.socket.remoteAddress;
+    const f = fails.get(ip);
+    if (f && f.until > Date.now()) { send(ws, { t: 'auth_failed', blocked: true }); return ws.close(); }
+    const pin = u.searchParams.get('pin') || '', admin = u.searchParams.get('admin') || '';
+    let role = null;
+    if (admin && isLoopback(ip) && safeEq(admin, adminToken)) role = 'admin';
+    else if (pin && safeEq(pin, store.settings.pin)) role = 'phone';
+    if (!role) {
+      const n = ((f && f.n) || 0) + 1;
+      fails.set(ip, { n, until: n >= 10 ? Date.now() + 5 * 60000 : 0 });
+      setTimeout(() => { send(ws, { t: 'auth_failed' }); ws.close(); }, 700);
+      return;
+    }
+    fails.delete(ip);
+    const c = { ws, role, ip };
+    clients.add(c);
+    send(ws, { t: 'hello', host: os.hostname(), role });
+    send(ws, layoutMsg());
+    ensureLoop();
+
+    ws.on('message', async (raw) => {
+      let m; try { m = JSON.parse(raw.toString()); } catch { return; }
+      if (m.t === 'press') {
+        const found = findAction(store.layout, m.id);
+        if (!found) return send(ws, { t: 'ack', id: m.id, ok: false, err: 'unknown button' });
+        try { await actions.run(found.action); send(ws, { t: 'ack', id: m.id, ok: true }); }
+        catch (e) { console.log('[action]', e.message); send(ws, { t: 'ack', id: m.id, ok: false, err: String(e.message).slice(0, 80) }); }
+      }
+    });
+    ws.on('close', () => clients.delete(c));
+    ws.on('error', () => clients.delete(c));
+  }
+
+  return {
+    server, info, clients,
+    listen: (port) => new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, '0.0.0.0', () => { server.off('error', reject); resolve(); });
+    }),
+    close: () => new Promise((resolve) => {
+      clearTimeout(timer);
+      clients.forEach((c) => c.ws.terminate());
+      clients.clear();
+      server.close(() => resolve());
+      server.closeAllConnections && server.closeAllConnections();
+    }),
+  };
+}
+
+module.exports = { createServer, lanIps };

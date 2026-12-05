@@ -1,1 +1,114 @@
 # Sinus
+
+**Turn an old phone into a live side screen and button deck for your Windows PC.**
+
+Sinus shows your PC's CPU, GPU, RAM, network, disk, temperatures and in-game FPS on a phone or tablet next to your
+monitor, and doubles as a Stream Deck-style grid of buttons (media keys, app launchers, hotkeys, power controls).
+You design the whole screen yourself in a built-in drag-and-drop editor.
+
+> Built for an old iPhone running Safari as a Home Screen app, but any phone, tablet or browser on the same network works.
+
+## Features
+
+- **Live stats:** CPU and GPU load, temperature, clock and power; RAM and VRAM; network and disk speed; load graph;
+  any sensor your hardware exposes.
+- **FPS widget:** frame rate of the game you're in, with 1% low and frame time.
+- **Button deck:** pages of buttons that send hotkeys and media keys, open apps, websites or files, type text, or run
+  commands. Lock, sleep, hibernate, restart and shut down are included (with optional confirmation).
+- **Full layout editor:** drag to move, drag any corner to resize, a grid you can grow or shrink, landscape and portrait
+  layouts, several profiles (for example Gaming and Work), undo and redo.
+- **Themes:** dark and light, with matching accent colours.
+- **Built-in sensors:** a small helper reads hardware sensors itself, so you don't need to keep another monitoring app open.
+- **Private by design:** no accounts, no telemetry; everything stays on your own network. See [PRIVACY.md](PRIVACY.md).
+- **Quits cleanly:** closing Sinus stops everything it started.
+
+## Install
+
+### Option A: installer (recommended, once a release is published)
+1. Download `Sinus-Setup-<version>.exe` from the [Releases](../../releases) page and run it.
+   Windows may show an "unknown publisher" warning because the installer isn't code-signed: choose **More info**, then **Run anyway**.
+2. Sinus checks GitHub for new versions and updates itself.
+
+### Option B: run from source
+Needs [Node.js](https://nodejs.org) (LTS). For the built-in sensors you also need the free
+[.NET 10 SDK](https://dotnet.microsoft.com/download) once, to build the sensor helper.
+
+```
+git clone https://github.com/saishnu25/Sinus.git
+cd Sinus
+Start Sinus.bat
+```
+
+The first run installs packages and builds the helper. After that you can use `Start Sinus (hidden).vbs` to start without a console window.
+
+## Connect your phone
+
+1. Open the **Connect** tab in Sinus: it shows a QR code, the address and a PIN.
+2. On the phone (same Wi-Fi) open the address in **Safari** and enter the PIN.
+3. Safari's Share button, then **Add to Home Screen**, gives a full-screen app with no browser bars.
+
+If the phone can't connect, allow Sinus through Windows Firewall on **Private** networks, and make sure your router's
+"client isolation" is off.
+
+## Hardware sensors
+
+Windows doesn't expose most sensors to normal apps, so Sinus includes `SinusSensors`, a tiny helper built on
+[LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor).
+
+1. In Sinus open **Settings > Hardware sensors** and press **Install helper**. Windows asks for administrator
+   approval **once**; Sinus itself keeps running as a normal app.
+2. Sinus starts the helper when it opens and stops it when it closes.
+
+**PawnIO (optional).** Some readings (mainly CPU temperature and some motherboard sensors) need the separate
+[PawnIO](https://pawnio.eu) driver, which you install yourself. Without it Sinus still works: usage, RAM, disk, network,
+NVIDIA GPU stats and the FPS widget all keep working. Some anti-cheat systems dislike kernel drivers; see [DISCLAIMER.md](DISCLAIMER.md).
+
+## FPS widget
+
+Add **FPS** from the widget list. The sensor helper counts frames from Windows' own graphics events (the same
+technique as Intel PresentMon), so no extra app is needed. It works for DirectX games; Vulkan and some
+fullscreen-exclusive games may not be counted. It reads nothing from the game itself.
+
+## Updating
+
+- **Installed app:** automatic. Sinus offers to restart when an update has downloaded.
+- **From source:** pull the latest files (keep `node_modules`) and start it again.
+- After an update that changes the sensor helper, press **Repair / update** in Settings > Hardware sensors (one admin prompt).
+
+Your layouts and settings live in `%APPDATA%\Sinus\config` and are never touched by updates.
+
+## Publishing a release (maintainers)
+
+Pushing a version tag builds the installer on GitHub and publishes it:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+See [`.github/workflows/release.yml`](.github/workflows/release.yml). Installed copies find new releases automatically.
+
+## Security
+
+- The phone needs the PIN and only ever receives button IDs and labels, never the commands behind them.
+- Commands and settings can only be edited from the Sinus window on the PC.
+- The phone connection is plain HTTP on your home network: **never expose the port to the internet.**
+- Hotkeys can't be sent into windows running as administrator unless Sinus is too.
+
+Details and how to report a problem: [SECURITY.md](SECURITY.md).
+
+## Troubleshooting
+
+- **Port busy:** change it in Settings (type a port or press the dice, then Apply).
+- **Phone address changed:** your PC got a new IP. Reserve it in your router, or re-add the Home Screen icon.
+- **Hibernate does nothing:** turn hibernation on once with `powercfg /h on` in an administrator Command Prompt.
+- **Headless mode (no window):** `npm run headless`.
+
+## Credits and licences
+
+Sinus is released under the [MIT licence](LICENSE). It builds on the work of others, listed with their licences in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the [`licenses/`](licenses) folder:
+LibreHardwareMonitor (MPL-2.0), Lucide icons (ISC), Simple Icons (CC0), Electron, .NET and TraceEvent (MIT) and others.
+
+Sinus is an independent project and is not affiliated with or endorsed by any company whose name or logo appears in it.
+Brand logos belong to their owners. Use at your own risk: [DISCLAIMER.md](DISCLAIMER.md).
