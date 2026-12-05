@@ -12,7 +12,7 @@ using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
 
 const string AppName = "SinusSensors";
-const string Version = "1.1.0";
+const string Version = "1.1.1";
 const int Port = 8786;
 
 using var mutex = new Mutex(true, "Global\\SinusSensorsHelper", out bool first);

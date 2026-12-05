@@ -113,7 +113,15 @@ function normLayout(l) {
       }
     }
   }
-  return { version: 1, hib: 1, activeProfile: active, theme, profiles };
+  // one-time: split every grid row in two, so widgets can be half as tall (nothing moves or changes size on screen)
+  if (!l.fine) {
+    for (const p of profiles) for (const set of Object.values(p.layouts)) {
+      if (set.rows * 2 > 48) continue;
+      set.rows *= 2;
+      for (const w of set.widgets) { w.y *= 2; w.h *= 2; }
+    }
+  }
+  return { version: 1, hib: 1, fine: 1, activeProfile: active, theme, profiles };
 }
 
 /** Layout with all actions removed: this is all the phone ever receives. */

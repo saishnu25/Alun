@@ -60,7 +60,7 @@
 .tabs button.on { color: var(--text); background: var(--card2); border-color: color-mix(in srgb, var(--text) 25%, var(--card)); }
 .grid { flex: 1; min-height: 0; display: grid; gap: 6px; grid-auto-rows: auto; align-content: center; }
 .key { container-type: size; background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; min-height: 0;
-  height: min(calc((100cqw - 12px - (var(--dc, 4) - 1) * 6px) / var(--dc, 4) / 0.7), calc((100cqh - var(--tabh, 0px) - 12px - var(--dr, 2) * 6px) / var(--dr, 2)));
+  height: min(calc((100cqw - 12px - (var(--dc, 4) - 1) * 6px) / var(--dc, 4) / 0.85), calc((100cqh - var(--tabh, 0px) - 12px - var(--dr, 2) * 6px) / var(--dr, 2)));
   font: inherit; font-weight: 600; transition: transform .08s, background .15s, border-color .15s; position: relative; overflow: hidden; }
 .key > * { position: relative; z-index: 1; }
 .key .ic { font-size: clamp(16px, 38cqmin, 42px); line-height: 1; color: var(--tint, var(--text)); display: flex; }

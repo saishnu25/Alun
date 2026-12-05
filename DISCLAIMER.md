@@ -6,7 +6,7 @@ Sinus is a hobby project provided **as is**, with no warranty (see `LICENSE`). U
   Apple, LibreHardwareMonitor, PawnIO, Elgato (Stream Deck), Spotify, YouTube or any other company whose name or
   logo appears. All trademarks belong to their owners. Logos are used only to show what a button opens.
 - **Hardware sensors and PawnIO.** Reading some sensors (such as CPU temperature) needs the separate, optional
-  PawnIO kernel driver, which you install yourself from https://pawnio.eu under its own terms. Low-level hardware
+  PawnIO kernel driver, which you install yourself (Sinus can start the official installer through winget, only when you press the button) under PawnIO's own terms. Low-level hardware
   access carries inherent risk. Some online games' anti-cheat (for example FACEIT) may refuse to run, or may flag
   your account, while PawnIO or similar drivers are installed. Check your games' rules, and uninstall the driver
   if in doubt. Sinus works without it, with fewer sensors.
