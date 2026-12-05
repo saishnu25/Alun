@@ -20,7 +20,7 @@ function applyLogin(enabled) {
 
 ipcMain.handle('sinus:pick-file', async (e) => {
   // only the editor window (served from this PC) may ask
-  if (!e.senderFrame || !String(e.senderFrame.url).startsWith('http://127.0.0.1:')) return null;
+  if (!e.senderFrame || !String(e.senderFrame.url).startsWith(`http://127.0.0.1:${core.info().port}/`)) return null;
   const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
     title: 'Choose an app or file to launch',
     properties: ['openFile'],
@@ -63,7 +63,7 @@ function showWindow() {
   win.loadURL(core.adminUrl());
   win.on('close', (e) => { if (!quitting && core && core.store.settings.closeToTray) { e.preventDefault(); win.hide(); } else if (!quitting) { app.quit(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('http://127.0.0.1:')) e.preventDefault(); });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`http://127.0.0.1:${core.info().port}/`)) e.preventDefault(); });
 }
 
 function buildTray() {

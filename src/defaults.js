@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 
 const makeId = (p = 'w') => p + '_' + crypto.randomBytes(4).toString('hex');
-const randomPin = () => Array.from(crypto.randomBytes(6), (b) => b % 10).join('');
+const randomPin = () => Array.from({ length: 6 }, () => crypto.randomInt(10)).join('');
 
 const btn = (label, icon, action, extra = {}) => ({ label, icon, action, ...extra });
 
