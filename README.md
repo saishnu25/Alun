@@ -6,7 +6,7 @@ Sinus shows your PC's CPU, GPU, RAM, network, disk, temperatures and in-game FPS
 monitor, and doubles as a Stream Deck-style grid of buttons (media keys, app launchers, hotkeys, power controls).
 You design the whole screen yourself in a built-in drag-and-drop editor.
 
-> Built for an old iPhone running Safari as a Home Screen app, but any phone, tablet or browser on the same network works.
+> Works on any phone, tablet or browser on the same network, iPhone or Android. Built and tested with an old iPhone running Safari as a Home Screen app.
 
 ## Features
 
@@ -44,8 +44,8 @@ The first run installs packages and builds the helper. After that you can use `S
 ## Connect your phone
 
 1. Open the **Connect** tab in Sinus: it shows a QR code, the address and a PIN.
-2. On the phone (same Wi-Fi) open the address in **Safari** and enter the PIN.
-3. Safari's Share button, then **Add to Home Screen**, gives a full-screen app with no browser bars.
+2. On the phone (same Wi-Fi) open the address in its browser (Safari on iPhone, Chrome on Android) and enter the PIN.
+3. Add it to your Home Screen for a full-screen app with no browser bars: on iPhone use Share, then **Add to Home Screen**; on Android use the browser menu, then **Install app** or **Add to Home screen**.
 
 If the phone can't connect, allow Sinus through Windows Firewall on **Private** networks, and make sure your router's
 "client isolation" is off.
