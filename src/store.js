@@ -190,7 +190,7 @@ class Store extends EventEmitter {
     s = s && typeof s === 'object' ? s : {};
     const out = {};
     if ('port' in s) out.port = int(s.port, 1024, 65535, 8765);
-    if ('pin' in s) { const p = String(s.pin).replace(/\D/g, '').slice(0, 12); if (p.length >= 4) out.pin = p; }
+    if ('pin' in s) { const p = String(s.pin).replace(/\D/g, '').slice(0, 12); if (p.length >= 6) out.pin = p; }
     if ('interval' in s) out.interval = int(s.interval, 250, 10000, 1000);
     if ('lhmUrl' in s) out.lhmUrl = /^https?:\/\//.test(s.lhmUrl) || s.lhmUrl === '' ? str(s.lhmUrl, 300) : 'http://localhost:8085/data.json';
     if ('tempUnit' in s) out.tempUnit = s.tempUnit === 'F' ? 'F' : 'C';

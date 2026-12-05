@@ -37,6 +37,7 @@ function lanIps() {
 function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken }) {
   const clients = new Set();
   const fails = new Map(); // ip -> {n, until}
+  let pending = 0;        // sockets still waiting to log in
   let running = false, timer = null;
 
   const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -100,7 +101,10 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
         return res.end(svg);
       }
     }
-    const file = resolveStatic(decodeURIComponent(pathname));
+    let decoded;
+    try { decoded = decodeURIComponent(pathname); } catch { res.writeHead(400); return res.end(); }
+    if (decoded.includes('\0')) { res.writeHead(400); return res.end(); }
+    const file = resolveStatic(decoded);
     if (!file) { res.writeHead(403); return res.end(); }
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404); return res.end('Not found'); }
@@ -122,8 +126,10 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch (e) { reject(e); } });
   });
 
+  // blocks DNS-rebinding: a web page cannot reach the admin API by pointing its own domain at 127.0.0.1
+  const loopbackHost = (h) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(h || '');
   async function api(req, res, pathname) {
-    if (!isLoopback(req.socket.remoteAddress) || !safeEq(req.headers['x-admin'] || '', adminToken)) return json(res, 403, { error: 'forbidden' });
+    if (!isLoopback(req.socket.remoteAddress) || !loopbackHost(req.headers.host) || !safeEq(req.headers['x-admin'] || '', adminToken)) return json(res, 403, { error: 'forbidden' });
     const route = `${req.method} ${pathname}`;
     try {
       switch (route) {
@@ -163,11 +169,19 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
   }
 
   const server = http.createServer((req, res) => {
-    const { pathname } = new URL(req.url, 'http://x');
-    if (pathname.startsWith('/api/')) return api(req, res, pathname);
-    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
-    serveStatic(req, res, pathname);
+    // never let a bad request take the app down
+    try {
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      let pathname;
+      try { pathname = new URL(req.url, 'http://x').pathname; } catch { res.writeHead(400); return res.end(); }
+      if (pathname.startsWith('/api/')) return api(req, res, pathname).catch(() => { try { res.writeHead(500); res.end(); } catch {} });
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+      serveStatic(req, res, pathname);
+    } catch (e) { try { res.writeHead(500); res.end(); } catch {} }
   });
+  server.requestTimeout = 30000; server.headersTimeout = 15000;
 
   /* ---------------- websocket ---------------- */
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
@@ -187,8 +201,11 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
     else if (pin && safeEq(pin, store.settings.pin)) role = 'phone';
     if (!role) {
       const n = ((f && f.n) || 0) + 1;
+      if (fails.size > 500) for (const [k, v] of fails) if (v.until < Date.now()) fails.delete(k);
       fails.set(ip, { n, until: n >= 10 ? Date.now() + 5 * 60000 : 0 });
-      setTimeout(() => { send(ws, { t: 'auth_failed' }); ws.close(); }, 700);
+      if (pending >= 50) return ws.terminate();
+      pending++;
+      setTimeout(() => { pending--; send(ws, { t: 'auth_failed' }); ws.close(); }, 700);
       return;
     }
     fails.delete(ip);

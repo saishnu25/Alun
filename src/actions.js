@@ -118,7 +118,7 @@ class Actions {
         return this._send('T ' + Buffer.from(escapeSendKeys(a.text), 'utf8').toString('base64'));
       }
       case 'url':
-        if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(a.url || '')) throw new Error('URL must start with http:// or https://');
+        if (!/^https?:\/\//i.test(a.url || '')) throw new Error('URL must start with http:// or https://');
         return this._open(a.url);
       case 'launch':
         if (!a.target) throw new Error('no target set');
