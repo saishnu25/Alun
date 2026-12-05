@@ -1,0 +1,125 @@
+'use strict';
+const os = require('os');
+const fs = require('fs');
+const { execFile } = require('child_process');
+
+let si = null;
+try { si = require('systeminformation'); } catch { si = null; }
+
+const finite = (x) => (Number.isFinite(x) ? x : null);
+
+function readNvidia() {
+  return new Promise((resolve) => {
+    execFile('nvidia-smi', [
+      '--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw,clocks.gr,fan.speed',
+      '--format=csv,noheader,nounits',
+    ], { timeout: 2500, windowsHide: true }, (err, out) => {
+      if (err) return resolve(err.code === 'ENOENT' ? 'missing' : null);
+      const f = String(out).trim().split('\n')[0].split(',').map((s) => s.trim());
+      const n = (x) => finite(parseFloat(x));
+      const mu = n(f[3]), mt = n(f[4]);
+      resolve({
+        name: f[0], load: n(f[1]), temp: n(f[2]),
+        mem_used: mu == null ? null : mu * 1048576, mem_total: mt == null ? null : mt * 1048576,
+        power: n(f[5]), clock: n(f[6]), fan: n(f[7]),
+      });
+    });
+  });
+}
+
+class Stats {
+  constructor({ store, lhm }) {
+    this.store = store;
+    this.lhm = lhm;
+    this.prevCpu = os.cpus().map((c) => ({ ...c.times }));
+    this.nvidiaMissingUntil = 0;
+    this.gpuSource = null;
+    this.net = { up: 0, down: 0 };
+    this.netTimer = null;
+    this.defaultIface = null;
+  }
+
+  startNet() {
+    if (!si || this.netTimer) return;
+    const tick = async () => {
+      try {
+        if (!this.defaultIface) this.defaultIface = await si.networkInterfaceDefault();
+        const r = await si.networkStats(this.defaultIface);
+        if (r && r[0] && r[0].rx_sec != null) this.net = { up: r[0].tx_sec || 0, down: r[0].rx_sec || 0 };
+      } catch {}
+      this.netTimer = setTimeout(tick, 2000);
+    };
+    this.netTimer = setTimeout(tick, 0);
+  }
+
+  stopNet() { clearTimeout(this.netTimer); this.netTimer = null; }
+
+  cpuLoad() {
+    const cur = os.cpus();
+    let busy = 0, total = 0;
+    const cores = cur.map((c, i) => {
+      const p = this.prevCpu[i] || c.times;
+      const d = { user: c.times.user - p.user, nice: c.times.nice - p.nice, sys: c.times.sys - p.sys, irq: c.times.irq - p.irq, idle: c.times.idle - p.idle };
+      const t = d.user + d.nice + d.sys + d.irq + d.idle;
+      const b = t - d.idle;
+      busy += b; total += t;
+      return t > 0 ? (b / t) * 100 : 0;
+    });
+    this.prevCpu = cur.map((c) => ({ ...c.times }));
+    return { load: total > 0 ? (busy / total) * 100 : 0, cores, speed: cur[0] ? cur[0].speed : null };
+  }
+
+  async gpu() {
+    let g = null;
+    if (Date.now() >= this.nvidiaMissingUntil) {
+      const r = await readNvidia();
+      if (r === 'missing') this.nvidiaMissingUntil = Date.now() + 60000;
+      else if (r) { g = r; this.gpuSource = 'nvidia-smi'; }
+    }
+    const l = this.lhm.summary.gpu;
+    if (!g && l) { g = l; this.gpuSource = 'lhm'; }
+    else if (g && l && g.temp == null) g.temp = l.temp;
+    if (!g) this.gpuSource = null;
+    return g;
+  }
+
+  async collect(sensorIds) {
+    this.lhm.wantFps = this.store.layout.profiles.some((p) => ['landscape', 'portrait'].some((o) => p.layouts[o].widgets.some((w) => w.type === 'fps')));
+    const L = this.lhm.summary || {};
+    const c = this.cpuLoad();
+    const cpu = {
+      load: c.load, cores: c.cores,
+      freq: (L.cpu && L.cpu.freq) || c.speed,
+      temp: L.cpu ? L.cpu.temp : null,
+      power: L.cpu ? L.cpu.power : null,
+      name: L.cpu ? L.cpu.name : null,
+    };
+    const total = os.totalmem(), free = os.freemem();
+    const ram = { used: total - free, total, pct: ((total - free) / total) * 100 };
+
+    let diskPct = null;
+    try {
+      const root = process.platform === 'win32' ? (process.env.SystemDrive || 'C:') + '\\' : '/';
+      const s = fs.statfsSync(root);
+      diskPct = s.blocks ? ((s.blocks - s.bavail) / s.blocks) * 100 : null;
+    } catch {}
+
+    const sensors = {};
+    for (const id of sensorIds || []) {
+      const e = this.lhm.sensor(id);
+      if (e) sensors[id] = { v: e.value, u: e.unit };
+    }
+    const gpu = await this.gpu();
+    return {
+      t: 'stats', host: os.hostname(), cpu, gpu, ram,
+      net: L.net || this.net,
+      disk: { pct: diskPct, read: L.disk ? L.disk.read : null, write: L.disk ? L.disk.write : null },
+      sensors,
+      fps: this.lhm.fps,
+      status: { lhm: this.lhm.ok, source: this.lhm.source, gpuSource: this.gpuSource, cpuTemp: cpu.temp != null, fpsSupported: this.lhm.fpsSupported, fpsError: this.lhm.fpsError },
+      ts: Date.now(),
+    };
+  }
+}
+
+module.exports = { Stats };

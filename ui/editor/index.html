@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sinus</title>
+<link rel="icon" href="/brand/icon-64.png">
+<link rel="stylesheet" href="/shared/widgets.css">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div id="root">
+  <header id="top">
+    <div class="brand"><span class="logo"></span>Sinus</div>
+    <nav id="tabs">
+      <button data-tab="layout" class="on">Layout</button>
+      <button data-tab="settings">Settings</button>
+      <button data-tab="connect">Connect</button>
+    </nav>
+    <div class="grow"></div>
+    <button id="undo" class="tb" title="Undo (Ctrl+Z)" disabled><span class="ico" style="--m:url(/icons/lucide/undo-2.svg)"></span></button>
+    <button id="redo" class="tb" title="Redo (Ctrl+Y)" disabled><span class="ico" style="--m:url(/icons/lucide/redo-2.svg)"></span></button>
+    <span id="chip-phones" class="chip">0 phones</span>
+    <span id="chip-lhm" class="chip">Sensors</span>
+    <span id="saved" class="saved">Saved</span>
+  </header>
+
+  <section id="tab-layout" class="tab on">
+    <aside id="left"></aside><div id="rz-l" class="pz l" title="Drag to resize (double-click to reset)"></div><div id="rz-r" class="pz r" title="Drag to resize (double-click to reset)"></div>
+    <div id="center"><button id="tg-left" class="edge l" title="Hide/show left panel"></button><button id="tg-right" class="edge r" title="Hide/show properties panel"></button><div id="stagewrap"><div id="frame"><div id="canvas"></div></div></div><div id="hint">Drag to move · drag a corner to resize · Delete removes · arrows nudge · Ctrl+Z undo</div></div>
+    <aside id="right"></aside>
+  </section>
+  <section id="tab-settings" class="tab"><div class="page" id="settings"></div></section>
+  <section id="tab-connect" class="tab"><div class="page" id="connect"></div></section>
+</div>
+<div id="modal" hidden></div>
+<script type="module" src="editor.js"></script>
+</body>
+</html>

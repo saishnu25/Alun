@@ -1,0 +1,7 @@
+Simple Icons (https://simpleicons.org)
+
+The Simple Icons SVG files are dedicated to the public domain under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+The brand logos themselves remain trademarks of their respective owners. Sinus uses them only to
+identify the app or service that a button opens. Sinus is not affiliated with or endorsed by any of them.

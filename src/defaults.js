@@ -1,0 +1,107 @@
+'use strict';
+const crypto = require('crypto');
+
+const makeId = (p = 'w') => p + '_' + crypto.randomBytes(4).toString('hex');
+const randomPin = () => Array.from(crypto.randomBytes(6), (b) => b % 10).join('');
+
+const btn = (label, icon, action, extra = {}) => ({ label, icon, action, ...extra });
+
+function defaultPages() {
+  return [
+    {
+      name: 'Media',
+      buttons: [
+        btn('Prev', 'lucide:skip-back', { type: 'media', key: 'prev' }),
+        btn('Play/Pause', 'lucide:play', { type: 'media', key: 'play_pause' }, { color: '#1db954' }),
+        btn('Next', 'lucide:skip-forward', { type: 'media', key: 'next' }),
+        btn('Mute', 'lucide:volume-x', { type: 'media', key: 'mute' }, { color: '#e5484d' }),
+        btn('Vol -', 'lucide:volume-1', { type: 'media', key: 'vol_down' }),
+        btn('Vol +', 'lucide:volume-2', { type: 'media', key: 'vol_up' }),
+        btn('Spotify', 'brand:spotify', { type: 'url', url: 'https://open.spotify.com' }, { color: '#1db954' }),
+        btn('YouTube', 'brand:youtube', { type: 'url', url: 'https://www.youtube.com' }, { color: '#e5484d' }),
+      ],
+    },
+    {
+      name: 'Windows',
+      buttons: [
+        btn('Task Mgr', 'lucide:activity', { type: 'hotkey', keys: 'ctrl+shift+esc' }),
+        btn('Desktop', 'lucide:monitor', { type: 'hotkey', keys: 'win+d' }),
+        btn('Snip', 'lucide:scissors', { type: 'hotkey', keys: 'win+shift+s' }),
+        btn('Alt+Tab', 'lucide:app-window', { type: 'hotkey', keys: 'alt+tab' }),
+        btn('Explorer', 'lucide:folder', { type: 'hotkey', keys: 'win+e' }),
+        btn('Game Bar', 'lucide:gamepad-2', { type: 'hotkey', keys: 'win+g' }),
+        btn('Calculator', 'lucide:calculator', { type: 'launch', target: 'calc.exe', args: [] }),
+        btn('Settings', 'lucide:settings', { type: 'hotkey', keys: 'win+i' }),
+      ],
+    },
+    {
+      name: 'Stream',
+      buttons: [
+        btn('Scene 1', 'lucide:clapperboard', { type: 'hotkey', keys: 'ctrl+alt+f13' }, { color: '#3b82f6' }),
+        btn('Scene 2', 'lucide:camera', { type: 'hotkey', keys: 'ctrl+alt+f14' }, { color: '#3b82f6' }),
+        btn('Scene 3', 'lucide:presentation', { type: 'hotkey', keys: 'ctrl+alt+f15' }, { color: '#3b82f6' }),
+        btn('Mic Mute', 'lucide:mic-off', { type: 'hotkey', keys: 'ctrl+alt+f16' }, { color: '#e5484d' }),
+        btn('Record', 'lucide:circle-dot', { type: 'hotkey', keys: 'ctrl+alt+f17' }, { color: '#e5484d' }),
+        btn('Go Live', 'lucide:radio', { type: 'hotkey', keys: 'ctrl+alt+f18' }, { color: '#8b5cf6' }),
+        btn('Replay', 'lucide:rewind', { type: 'hotkey', keys: 'ctrl+alt+f19' }),
+        btn('Clip', 'lucide:film', { type: 'hotkey', keys: 'ctrl+alt+f20' }),
+      ],
+    },
+    {
+      name: 'Power',
+      buttons: [
+        btn('Lock', 'lucide:lock', { type: 'lock' }),
+        btn('Sleep', 'lucide:moon', { type: 'command', cmd: 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0' }, { confirm: true }),
+        btn('Hibernate', 'lucide:moon-star', { type: 'command', cmd: 'shutdown /h' }, { confirm: true }),
+        btn('Restart', 'lucide:rotate-cw', { type: 'command', cmd: 'shutdown /r /t 5' }, { confirm: true, color: '#f59e0b' }),
+        btn('Shut down', 'lucide:power', { type: 'command', cmd: 'shutdown /s /t 5' }, { confirm: true, color: '#e5484d' }),
+      ],
+    },
+  ];
+}
+
+const W = (type, x, y, w, h, opts = {}) => ({ id: makeId(), type, x, y, w, h, opts });
+
+function defaultLayouts() {
+  return {
+    landscape: {
+      cols: 12, rows: 6,
+      widgets: [
+        W('cpu', 0, 0, 3, 2), W('gpu', 3, 0, 3, 2), W('graph', 0, 2, 6, 2, { series: ['cpu', 'gpu'] }),
+        W('ram', 0, 4, 3, 1), W('vram', 3, 4, 3, 1), W('net', 0, 5, 3, 1), W('disk', 3, 5, 3, 1),
+        W('deck', 6, 0, 6, 6, { cols: 4, pages: defaultPages() }),
+      ],
+    },
+    portrait: {
+      cols: 6, rows: 12,
+      widgets: [
+        W('cpu', 0, 0, 3, 2), W('gpu', 3, 0, 3, 2), W('graph', 0, 2, 6, 2, { series: ['cpu', 'gpu'] }),
+        W('ram', 0, 4, 3, 1), W('vram', 3, 4, 3, 1), W('net', 0, 5, 3, 1), W('disk', 3, 5, 3, 1),
+        W('deck', 0, 6, 6, 6, { cols: 4, pages: defaultPages() }),
+      ],
+    },
+  };
+}
+
+function defaultLayout() {
+  return {
+    version: 1,
+    activeProfile: 'main',
+    theme: { mode: 'dark', bg: '#1c1b1a', card: '#2a2927', text: '#f1efe8', cpu: '#6ea8fe', gpu: '#a8cbff' },
+    profiles: [{ id: 'main', name: 'Main', layouts: defaultLayouts() }],
+  };
+}
+
+function defaultSettings() {
+  return {
+    port: 8765,
+    pin: randomPin(),
+    interval: 1000,
+    lhmUrl: 'http://localhost:8085/data.json',
+    tempUnit: 'C',
+    startWithWindows: false,
+    closeToTray: false,
+  };
+}
+
+module.exports = { makeId, randomPin, defaultLayout, defaultLayouts, defaultSettings, defaultPages };

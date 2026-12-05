@@ -1,0 +1,6 @@
+node_modules/
+dist/
+helper/bin/
+helper/SinusSensors/bin/
+helper/SinusSensors/obj/
+*.log

@@ -1,0 +1,34 @@
+name: Release
+
+# Push a tag like v1.0.1 and GitHub builds the Windows installer and publishes it as a Release.
+# Installed copies of Sinus find that Release and update themselves.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Set app version from the tag
+        shell: bash
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+      - name: Build the sensor helper
+        shell: cmd
+        run: helper\build-helper.bat nopause
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+      - name: Build installer and publish release
+        run: npx --yes electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

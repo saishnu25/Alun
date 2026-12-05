@@ -1,0 +1,144 @@
+'use strict';
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const IS_WIN = process.platform === 'win32';
+
+// name -> [virtual-key code, extended-key flag]
+const VK = {
+  ctrl: [0x11, 0], control: [0x11, 0], shift: [0x10, 0], alt: [0x12, 0],
+  win: [0x5b, 1], cmd: [0x5b, 1], super: [0x5b, 1], meta: [0x5b, 1],
+  enter: [0x0d, 0], return: [0x0d, 0], esc: [0x1b, 0], escape: [0x1b, 0], tab: [0x09, 0], space: [0x20, 0],
+  backspace: [0x08, 0], delete: [0x2e, 1], insert: [0x2d, 1],
+  up: [0x26, 1], down: [0x28, 1], left: [0x25, 1], right: [0x27, 1],
+  home: [0x24, 1], end: [0x23, 1], pageup: [0x21, 1], pagedown: [0x22, 1],
+  printscreen: [0x2c, 1], prtsc: [0x2c, 1], capslock: [0x14, 0],
+  play_pause: [0xb3, 0], next: [0xb0, 0], prev: [0xb1, 0], stop: [0xb2, 0],
+  vol_up: [0xaf, 0], vol_down: [0xae, 0], mute: [0xad, 0],
+  ',': [0xbc, 0], '.': [0xbe, 0], '/': [0xbf, 0], ';': [0xba, 0], "'": [0xde, 0], '[': [0xdb, 0],
+  ']': [0xdd, 0], '\\': [0xdc, 0], '-': [0xbd, 0], '=': [0xbb, 0], '`': [0xc0, 0],
+};
+
+function parseCombo(combo) {
+  const names = String(combo || '').split('+').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!names.length) throw new Error('no keys set');
+  return names.map((n) => {
+    if (VK[n]) return VK[n];
+    if (/^f([1-9]|1\d|2[0-4])$/.test(n)) return [0x70 + parseInt(n.slice(1), 10) - 1, 0];
+    if (/^[a-z]$/.test(n)) return [n.toUpperCase().charCodeAt(0), 0];
+    if (/^[0-9]$/.test(n)) return [n.charCodeAt(0), 0];
+    throw new Error(`unknown key "${n}"`);
+  });
+}
+
+const escapeSendKeys = (t) => t.replace(/[+^%~(){}[\]]/g, (c) => `{${c}}`);
+
+class Actions {
+  constructor() {
+    this.proc = null;
+    this.queue = [];
+    this.buf = '';
+    this.scriptPath = null;
+  }
+
+  _ensureHelper() {
+    if (this.proc) return;
+    if (!IS_WIN) throw new Error('Key presses are only supported on Windows');
+    if (!this.scriptPath) {
+      this.scriptPath = path.join(os.tmpdir(), 'sinus-keys.ps1');
+      fs.writeFileSync(this.scriptPath, fs.readFileSync(path.join(__dirname, 'keys.ps1'), 'utf8'));
+    }
+    const p = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.scriptPath],
+      { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    this.proc = p;
+    this.buf = '';
+    p.stdout.setEncoding('utf8');
+    p.stdout.on('data', (d) => {
+      this.buf += d;
+      let i;
+      while ((i = this.buf.indexOf('\n')) >= 0) {
+        const line = this.buf.slice(0, i).trim();
+        this.buf = this.buf.slice(i + 1);
+        if (line === 'ready') continue;
+        const job = this.queue.shift();
+        if (job) { clearTimeout(job.timer); line.startsWith('err') ? job.reject(new Error(line.slice(4) || 'failed')) : job.resolve(); }
+      }
+    });
+    p.stderr.on('data', () => {});
+    const fail = (msg) => {
+      this.proc = null;
+      this.queue.splice(0).forEach((j) => { clearTimeout(j.timer); j.reject(new Error(msg)); });
+    };
+    p.on('exit', () => fail('key helper stopped'));
+    p.on('error', (e) => fail(e.message));
+  }
+
+  _send(line) {
+    return new Promise((resolve, reject) => {
+      try { this._ensureHelper(); } catch (e) { return reject(e); }
+      const job = { resolve, reject, timer: setTimeout(() => { reject(new Error('timed out')); }, 6000) };
+      this.queue.push(job);
+      this.proc.stdin.write(line + '\n');
+    });
+  }
+
+  keys(combo) {
+    const codes = parseCombo(combo);
+    return this._send('K ' + codes.map(([vk, ext]) => `${vk}:${ext}`).join(','));
+  }
+
+  _detached(cmd, args, opts = {}) {
+    return new Promise((resolve, reject) => {
+      const c = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true, ...opts });
+      c.once('error', reject);
+      c.once('spawn', () => { c.unref(); resolve(); });
+    });
+  }
+
+  /** Launch an app by name or path (calc.exe, notepad, C:\\Apps\\x.exe, shortcuts, ms-settings:...) like Win+R would. */
+  _start(target) {
+    if (!IS_WIN) return this._open(target);
+    const t = String(target).replace(/["\r\n]/g, '');
+    return this._detached('cmd.exe', ['/d', '/s', '/c', `start "" "${t}"`], { windowsVerbatimArguments: true });
+  }
+
+  _open(target) {
+    if (IS_WIN) return this._detached('explorer.exe', [target], { windowsHide: false });
+    return this._detached(process.platform === 'darwin' ? 'open' : 'xdg-open', [target]);
+  }
+
+  async run(a) {
+    switch (a && a.type) {
+      case 'hotkey': return this.keys(a.keys);
+      case 'media': return this.keys(a.key);
+      case 'text': {
+        if (!a.text) throw new Error('no text set');
+        return this._send('T ' + Buffer.from(escapeSendKeys(a.text), 'utf8').toString('base64'));
+      }
+      case 'url':
+        if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(a.url || '')) throw new Error('URL must start with http:// or https://');
+        return this._open(a.url);
+      case 'launch':
+        if (!a.target) throw new Error('no target set');
+        return a.args && a.args.length ? this._detached(a.target, a.args, { windowsHide: false }) : this._start(a.target);
+      case 'command':
+        if (!a.cmd) throw new Error('no command set');
+        return this._detached(a.cmd, [], { shell: true });
+      case 'lock':
+        if (!IS_WIN) throw new Error('Lock is only supported on Windows');
+        return this._detached('rundll32.exe', ['user32.dll,LockWorkStation']);
+      default: throw new Error('unknown action type');
+    }
+  }
+
+  close() {
+    const p = this.proc; this.proc = null;
+    if (!p) return;
+    try { if (process.platform === 'win32' && p.pid) require('child_process').spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true, timeout: 3000 }); else p.kill(); } catch {}
+    try { p.kill(); } catch {}
+  }
+}
+
+module.exports = { Actions, parseCombo, escapeSendKeys };
