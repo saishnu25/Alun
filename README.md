@@ -55,13 +55,15 @@ If the phone can't connect, allow Sinus through Windows Firewall on **Private** 
 Windows doesn't expose most sensors to normal apps, so Sinus includes `SinusSensors`, a tiny helper built on
 [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor).
 
-1. In Sinus open **Settings > Hardware sensors** and press **Install helper**. Windows asks for administrator
+1. In Sinus open **Settings > Hardware Sensors (Built-In)** and press **Install helper**. Windows asks for administrator
    approval **once**; Sinus itself keeps running as a normal app.
 2. Sinus starts the helper when it opens and stops it when it closes.
 
 **PawnIO (optional).** Some readings (mainly CPU temperature and some motherboard sensors) need the separate
-[PawnIO](https://pawnio.eu) driver, which you install yourself. Without it Sinus still works: usage, RAM, disk, network,
-NVIDIA GPU stats and the FPS widget all keep working. Some anti-cheat systems dislike kernel drivers; see [DISCLAIMER.md](DISCLAIMER.md).
+[PawnIO](https://pawnio.eu) driver. If it's missing, Settings > Hardware Sensors (Built-In) shows an **Install PawnIO** button that
+installs it through Windows' own package manager (`winget`, official source) after one admin prompt. Sinus doesn't bundle or
+redistribute it. Without it Sinus still works: usage, RAM, disk, network, NVIDIA GPU stats and the FPS widget all keep
+working. Some anti-cheat systems dislike kernel drivers; see [DISCLAIMER.md](DISCLAIMER.md).
 
 ## FPS widget
 
@@ -73,7 +75,7 @@ fullscreen-exclusive games may not be counted. It reads nothing from the game it
 
 - **Installed app:** automatic. Sinus offers to restart when an update has downloaded.
 - **From source:** pull the latest files (keep `node_modules`) and start it again.
-- After an update that changes the sensor helper, press **Repair / update** in Settings > Hardware sensors (one admin prompt).
+- After an update that changes the sensor helper, press **Repair / update** in Settings > Hardware Sensors (Built-In) (one admin prompt).
 
 Your layouts and settings live in `%APPDATA%\Sinus\config` and are never touched by updates.
 

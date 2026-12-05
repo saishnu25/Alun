@@ -72,6 +72,14 @@ Start-Sleep -Milliseconds 400
 if ($Dir -and (Test-Path -LiteralPath $Dir)) { Remove-Item -Recurse -Force -LiteralPath $Dir }
 `;
 
+const PAWNIO_PS = `
+$ErrorActionPreference = 'Stop'
+$w = Get-Command winget.exe -ErrorAction SilentlyContinue
+if (-not $w) { Write-Error 'winget not found'; exit 3 }
+& winget.exe install --id namazso.PawnIO -e --silent --accept-source-agreements --accept-package-agreements
+exit $LASTEXITCODE
+`;
+
 /** Runs a PowerShell script elevated (one UAC prompt) and waits for it. */
 async function elevated(script, argsObj) {
   const f = path.join(os.tmpdir(), `sinus-helper-${process.pid}-${Date.now()}.ps1`);
@@ -114,6 +122,18 @@ class Helper {
     const r = await elevated(INSTALL_PS, { Src: src, Dir: installDir(), User: user, Notices: notices });
     if (r.code === 1223) throw new Error('Cancelled: administrator approval is needed once to read hardware sensors.');
     if (r.code !== 0) throw new Error((r.err || r.out || 'install failed').trim().slice(0, 300));
+    return true;
+  }
+
+  /** Installs the optional PawnIO driver through winget (official source), one UAC prompt. */
+  async installPawnIO() {
+    if (!isWin) throw new Error('Windows only');
+    const r = await elevated(PAWNIO_PS, {});
+    if (r.code === 1223) throw new Error('Cancelled.');
+    if (r.code === 3) throw new Error('Windows Package Manager (winget) was not found. Install PawnIO from https://pawnio.eu instead.');
+    // winget: 0 = installed, 0x8A15002B = already installed / no applicable update
+    if (r.code !== 0 && r.code !== 0x8A15002B && r.code !== -1978335189) throw new Error((r.err || r.out || 'PawnIO install failed').trim().slice(0, 300));
+    await this.stop(); await this.start();
     return true;
   }
 

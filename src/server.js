@@ -20,11 +20,18 @@ const safeEq = (a, b) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
+/** Addresses a phone on the same Wi-Fi can actually reach: real LAN adapters first, VPN and virtual adapters left out. */
 function lanIps() {
-  const out = [];
-  for (const list of Object.values(os.networkInterfaces()))
-    for (const i of list || []) if (i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')) out.push(i.address);
-  return out;
+  const virtual = /vethernet|vmware|virtualbox|vbox|wsl|docker|hyper-v|tailscale|zerotier|hamachi|wireguard|vpn|tap-|tun|bluetooth|loopback/i;
+  const rank = (ip) => { const [a, b] = ip.split('.').map(Number); return a === 192 && b === 168 ? 0 : a === 10 ? 1 : a === 172 && b >= 16 && b <= 31 ? 2 : 3; };
+  const cgnat = (ip) => { const [a, b] = ip.split('.').map(Number); return a === 100 && b >= 64 && b <= 127; }; // Tailscale and other VPNs
+  const all = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces()))
+    for (const i of list || []) if (i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')) all.push({ ip: i.address, name });
+  let pick = all.filter((x) => !cgnat(x.ip) && !virtual.test(x.name));
+  if (!pick.length) pick = all.filter((x) => !cgnat(x.ip));
+  if (!pick.length) pick = all;
+  return pick.sort((x, y) => rank(x.ip) - rank(y.ip)).map((x) => x.ip);
 }
 
 function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken }) {
@@ -135,6 +142,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
             else if (action === 'remove') await helper.remove();
             else if (action === 'start') await helper.start();
             else if (action === 'stop') await helper.stop();
+            else if (action === 'pawnio') await helper.installPawnIO();
             else throw new Error('unknown action');
             await new Promise((r) => setTimeout(r, 1500));
             await lhm.poll();

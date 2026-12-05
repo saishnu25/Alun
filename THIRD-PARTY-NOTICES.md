@@ -2,14 +2,14 @@
 
 Sinus includes or uses the following open-source components. Thank you to their authors.
 
-## LibreHardwareMonitor / LibreHardwareMonitorLib — MPL-2.0
+## LibreHardwareMonitor / LibreHardwareMonitorLib (MPL-2.0)
 
 Sinus's hardware-sensor helper (`SinusSensors.exe`, source in `helper/SinusSensors/`) is built on the
 **LibreHardwareMonitorLib** NuGet package (version 0.9.6), unmodified.
 
 - Project: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
 - Package: https://www.nuget.org/packages/LibreHardwareMonitorLib
-- Licence: Mozilla Public License 2.0 — full text in `licenses/LibreHardwareMonitor-MPL-2.0.txt`
+- Licence: Mozilla Public License 2.0, full text in `licenses/LibreHardwareMonitor-MPL-2.0.txt`
 - Copyright: the LibreHardwareMonitor contributors (derived from Open Hardware Monitor by Michael Möller).
 
 The library is used as-is, **without modification**. The MPL-2.0 applies to the library's own files; Sinus's
@@ -26,31 +26,33 @@ Libraries LibreHardwareMonitorLib itself depends on (pulled in by NuGet when the
 | HidSharp 2.6.4 | see the licence file inside the package (James Bellinger) |
 | Mono.Posix.NETStandard 1.0.0 | MIT (Microsoft / Mono) |
 | System.IO.Ports, System.Management, System.Threading.AccessControl | MIT (Microsoft .NET) |
-| Microsoft.Diagnostics.Tracing.TraceEvent 3.1.30 (used by Sinus for the FPS widget) | MIT (Microsoft) — `licenses/TraceEvent-MIT.txt` |
+| Microsoft.Diagnostics.Tracing.TraceEvent 3.1.30 (used by Sinus for the FPS widget) | MIT (Microsoft), `licenses/TraceEvent-MIT.txt` |
 
 The published `SinusSensors.exe` is a self-contained .NET 10 application and so also contains the
-.NET runtime (MIT, © .NET Foundation and contributors — https://github.com/dotnet/runtime).
+.NET runtime (MIT, © .NET Foundation and contributors, https://github.com/dotnet/runtime).
 
-## PawnIO — not bundled
+## PawnIO (not bundled, installed on request)
 
-Reading some CPU sensors (e.g. temperatures) needs a kernel driver. Current LibreHardwareMonitor uses
-**PawnIO** for this (https://pawnio.eu). Sinus does **not** include or install PawnIO; it is a separate
-download you install yourself, under its own licence and terms. Sinus only checks whether it is present. Some anti-cheat systems object to kernel drivers like it; see DISCLAIMER.md.
+Reading some CPU sensors (for example temperatures) needs a kernel driver. Current LibreHardwareMonitor uses
+**PawnIO** for this (https://pawnio.eu, by namazso). Sinus does **not** include or redistribute PawnIO. If you
+press **Install PawnIO** in Settings, Sinus asks Windows' own package manager (`winget install namazso.PawnIO`) to fetch
+and install it from its official source, after you approve the administrator prompt. PawnIO has its own licence and
+terms. Some anti-cheat systems object to kernel drivers; see DISCLAIMER.md.
 
 ## Icons
 
-- **Lucide** — ISC licence — https://lucide.dev (`licenses/Lucide-ISC.txt`, `ui/icons/LICENSES.txt`)
-- **Simple Icons** — CC0 1.0 — https://simpleicons.org (`licenses/SimpleIcons-CC0.txt`)
+- **Lucide** (ISC licence): https://lucide.dev (`licenses/Lucide-ISC.txt`, `ui/icons/LICENSES.txt`)
+- **Simple Icons** (CC0 1.0): https://simpleicons.org (`licenses/SimpleIcons-CC0.txt`)
   Brand icons remain trademarks of their respective owners.
 
 ## JavaScript / Electron dependencies (MIT unless noted)
 
-- Electron — MIT — https://www.electronjs.org
-- ws — MIT — https://github.com/websockets/ws
-- qrcode — MIT — https://github.com/soldair/node-qrcode
-- systeminformation — MIT — https://github.com/sebhildebrandt/systeminformation
-- electron-updater — MIT — https://github.com/electron-userland/electron-builder
-- electron-builder (build tool only, not shipped) — MIT
+- Electron (MIT): https://www.electronjs.org
+- ws (MIT): https://github.com/websockets/ws
+- qrcode (MIT): https://github.com/soldair/node-qrcode
+- systeminformation (MIT): https://github.com/sebhildebrandt/systeminformation
+- electron-updater (MIT): https://github.com/electron-userland/electron-builder
+- electron-builder (build tool only, not shipped) (MIT)
 
 The installer also contains Electron's Chromium and Node.js components; their licence notices are installed next to
 the app (`LICENSE.electron.txt`, `LICENSES.chromium.html`).

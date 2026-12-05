@@ -126,8 +126,8 @@ function colorIn(value, fallback, on) {
 const TYPE_ICON = { cpu: 'cpu', gpu: 'monitor', graph: 'chart-line', ram: 'memory-stick', vram: 'layers', net: 'network', disk: 'hard-drive', temps: 'thermometer', sensor: 'gauge', clock: 'clock', fps: 'gamepad-2', label: 'type', deck: 'layout-grid' };
 const TILE_LABEL = { temps: 'Temps', sensor: 'Sensor', graph: 'Graph', deck: 'Deck', label: 'Text' };
 const ic = (name) => html(`<span class="ico" style="--m:url(/icons/lucide/${name}.svg)"></span>`);
-function stepper(label, value, on) {
-  const max = 24, min = 2;
+function stepper(label, value, on, max = 24) {
+  const min = 2;
   return el('div', { class: 'stepper' }, el('span', { class: 'sl' }, label),
     el('div', { class: 'sc' },
       el('button', { class: 'sb', disabled: value <= min, title: `Remove the last ${label.toLowerCase().replace(/s$/, '')}`, onclick: () => on(-1) }, ic('minus')),
@@ -183,7 +183,7 @@ function addProfile(p, msg) {
   scheduleSave(); renderAll(); setSaved(msg);
 }
 function renderLeft() {
-  const L = $('#left'); L.innerHTML = '';
+  const L = $('#left'); const keepTop = L.scrollTop; L.innerHTML = '';
   const ps = S.layout.profiles;
   const sel = selectIn(ps.map((p) => [p.id, p.name + (p.id === S.layout.activeProfile ? '  \u2605' : '')]), profileId, (v) => { profileId = v; selId = null; deckSel = { page: 0, btn: 0 }; renderAll(); });
   const reid = (p) => { p.id = uid('p'); for (const o of ['landscape', 'portrait']) p.layouts[o].widgets.forEach((w) => (w.id = uid())); return p; };
@@ -208,7 +208,7 @@ function renderLeft() {
     el('div', { class: 'seg' }, ['landscape', 'portrait'].map((o) => el('button', { class: orient === o ? 'on' : '', onclick: () => { orient = o; selId = null; renderAll(); } }, o[0].toUpperCase() + o.slice(1)))),
     el('div', { class: 'stepper-group' },
       stepper('Columns', curSet().cols, (d) => changeGrid('cols', d)),
-      stepper('Rows', curSet().rows, (d) => changeGrid('rows', d))),
+      stepper('Rows', curSet().rows, (d) => changeGrid('rows', d), 48)),
     el('div', { class: 'small' }, 'Widgets snap to these cells. Add adds empty space on the right/bottom; remove trims the last one (move widgets out of the way first).'),
     el('h4', {}, 'Add widget'),
     el('div', { class: 'small', style: 'margin:-2px 0 6px' }, 'Drag a tile to reorder this list.'),
@@ -222,6 +222,8 @@ function renderLeft() {
     el('div', { id: 'rail-palette', class: 'rail-palette' }));
   L.append(full, rail);
   refreshPalette();
+  L.scrollTop = keepTop;
+  if (keepTop) requestAnimationFrame(() => { L.scrollTop = keepTop; });
 }
 const overlaps = (a, b) => a !== b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function freeIn(list, cols, rows, w, h) {
@@ -283,7 +285,7 @@ let justAdded = null;
 function insertWidget(widget) {
   const s = curSet(), snap = snapshot(s);
   let pos = freeSpot(s, widget.w, widget.h), grew = false;
-  while (!pos && s.rows + 1 <= 24) { s.rows++; grew = true; pos = freeSpot(s, widget.w, widget.h); }
+  while (!pos && s.rows + 1 <= 48) { s.rows++; grew = true; pos = freeSpot(s, widget.w, widget.h); }
   if (pos) Object.assign(widget, pos); else { widget.x = 0; widget.y = 0; }
   s.widgets.push(widget);
   if (!pos && !resolvePlacement(s, widget, null)) { s.widgets.pop(); restoreSnap(snap); setSaved('No room: shrink or remove something'); return false; }
@@ -294,7 +296,7 @@ function insertWidget(widget) {
 /** Grid size steppers: adding only appends empty cells; removing trims the last row/column (making room if it can). */
 function changeGrid(axis, d) {
   const s = curSet(), nv = s[axis] + d;
-  if (nv < 2 || nv > 24) return;
+  if (nv < 2 || nv > (axis === 'rows' ? 48 : 24)) return;
   if (d < 0) {
     const snap = snapshot(s), touched = [];
     s[axis] = nv;
@@ -458,7 +460,7 @@ function renderProps() {
   const touch = () => { scheduleSave(); renderCanvas(); };
   R.append(el('h4', {}, TYPES[w.type].label));
 
-  if (!['deck', 'clock', 'label', 'temps'].includes(w.type))
+  if (['cpu', 'gpu', 'ram', 'vram', 'net', 'disk', 'fps', 'sensor'].includes(w.type))
     R.append(row('Title', textIn(w.opts.title, (v) => { w.opts.title = v; touch(); }, 'default')));
   if (!['deck', 'temps', 'clock', 'label'].includes(w.type))
     R.append(row('Color', ...colorIn(w.opts.color, (S ? S.layout.theme.cpu : '#6ea8fe'), (v) => { if (v) w.opts.color = v; else delete w.opts.color; touch(); })));
@@ -665,14 +667,14 @@ function renderSettings() {
       row('LibreHardwareMonitor URL (fallback)', textIn(st.lhmUrl, (v) => saveSettings({ lhmUrl: v }), 'http://localhost:8085/data.json')),
       el('div', { class: 'help' }, 'Only used if the built-in sensor helper is not running. You can ignore this.'),
     ),
-    el('div', { class: 'sec', id: 'helper-sec' }, el('h3', {}, 'Hardware sensors (built in)')),
+    el('div', { class: 'sec', id: 'helper-sec' }, el('h3', {}, 'Hardware Sensors (Built-In)')),
     el('div', { class: 'sec' }, el('h3', {}, 'Appearance'),
       el('div', { class: 'help' }, 'Applies to the phone screen and this editor.'),
       el('div', { class: 'modes' }, ['dark', 'light'].map((m) => el('button', { class: 'mode ' + m + (th.mode === m ? ' on' : ''), onclick: () => setMode(m) }, el('span', { class: 'sw' }), m === 'dark' ? 'Dark' : 'Light'))),
       el('div', { class: 'help', style: 'margin-top:12px' }, 'Accent colours (CPU / GPU)'),
       el('div', { class: 'accents' }, ACCENTS.map((a) => { const c = a[th.mode === 'light' ? 'light' : 'dark']; return el('button', { class: 'acc' + (c[0] === th.cpu ? ' on' : ''), title: a.n, onclick: () => setAccent(a) }, el('i', { style: `background:${c[0]}` }), el('i', { style: `background:${c[1]}` })); }))),
     el('div', { class: 'sec' }, el('h3', {}, 'About'),
-      el('div', { class: 'help' }, `Sinus${S.version ? ' v' + S.version : ''} — a side-screen dashboard and button deck for your PC.`),
+      el('div', { class: 'help' }, `Sinus${S.version ? ' v' + S.version : ''}: a side-screen dashboard and button deck for your PC.`),
       el('div', { class: 'help' }, 'Hardware sensors use LibreHardwareMonitorLib (MPL-2.0). Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.'),
       el('div', { class: 'btns' },
         el('a', { class: 'btn sm', href: 'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor', target: '_blank', rel: 'noreferrer' }, 'LibreHardwareMonitor source'),
@@ -699,16 +701,17 @@ async function renderHelper() {
     renderHelper();
   };
   if (!h.supported) { box.append(el('div', { class: 'help' }, 'Sensor helper is Windows-only.')); return; }
-  const state = h.running ? `Running${h.admin ? ' (administrator)' : ' — NOT elevated, so some sensors are missing'}${h.version ? ' · v' + h.version : ''}`
+  const state = h.running ? `Running${h.admin ? ' (administrator)' : ', NOT elevated, so some sensors are missing'}${h.version ? ' · v' + h.version : ''}`
     : h.installed ? 'Installed but not running' : h.bundled ? 'Not installed yet' : 'Helper not built yet';
   box.append(
     el('div', { class: 'help' }, el('span', { class: 'dot ' + (h.running ? 'ok' : 'bad') }), ' ', state),
     el('div', { class: 'help' }, 'Reads CPU temperature, power, fans and more without needing the LibreHardwareMonitor app. Installing asks for administrator approval once (it registers an on-demand task that Sinus starts and stops with itself). Sinus itself stays non-admin.'),
-    h.running && h.pawnio === false ? el('div', { class: 'help warn' }, 'The PawnIO driver is not installed, so CPU temperature and some sensors will be unavailable. Install PawnIO from pawnio.eu (a one-time, separate download), then press Restart helper.') : '',
+    h.running && h.pawnio === false ? el('div', { class: 'help warn' }, 'The PawnIO driver is not installed, so CPU temperature and some sensors are unavailable. It is optional. Press Install PawnIO below to add it (one admin prompt; it comes from the official PawnIO source through winget). Some anti-cheat systems dislike it, see DISCLAIMER.md.') : '',
     h.running && h.bundledVersion && h.version && h.bundledVersion !== h.version ? el('div', { class: 'help warn' }, `A newer helper (v${h.bundledVersion}) is bundled with Sinus. Press "Repair / update" below (one admin prompt) to use it. The FPS widget needs it.`) : '',
     !h.bundled ? el('div', { class: 'help warn' }, 'SinusSensors.exe is missing. Run helper\\build-helper.bat once (needs the free .NET 10 SDK), then reopen Sinus. See README.') : '',
     el('div', { class: 'btns' },
       h.bundled ? el('button', { class: 'btn sm', onclick: () => act('install', h.installed ? 'Repairing' : 'Installing') }, h.installed ? 'Repair / update' : 'Install helper') : '',
+      h.running && h.pawnio === false ? el('button', { class: 'btn sm primary', onclick: async () => { if (await askConfirm('Install PawnIO', 'Install the optional PawnIO driver (namazso.PawnIO) through Windows Package Manager? Windows will ask for administrator approval. Some anti-cheat systems dislike kernel drivers.')) act('pawnio', 'Installing PawnIO'); } }, 'Install PawnIO') : '',
       h.installed ? el('button', { class: 'btn sm', onclick: () => act('stop', 'Stopping').then(() => act('start', 'Starting')) }, 'Restart helper') : '',
       h.installed ? el('button', { class: 'btn sm danger', onclick: async () => { if (await askConfirm('Remove helper', 'Remove the sensor helper and its startup task?')) act('remove', 'Removing'); } }, 'Remove') : ''),
     msg,
@@ -764,14 +767,22 @@ function connectWs() {
 /* ---------- boot ---------- */
 function renderAll() { renderLeft(); renderCanvas(); renderProps(); renderSettings(); }
 
+function moveInd() {
+  const nav = $('#tabs'), on = nav.querySelector('button.on'), ind = nav.querySelector('.ind');
+  if (!on || !ind) return;
+  nav.style.setProperty('--x', on.offsetLeft + 'px'); nav.style.setProperty('--w', on.offsetWidth + 'px');
+}
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
   if (b.dataset.tab === 'connect') renderConnect();
   if (b.dataset.tab === 'layout') requestAnimationFrame(fitFrame);
+  moveInd();
 }));
 
-window.addEventListener('resize', fitFrame);
+window.addEventListener('resize', () => { fitFrame(); moveInd(); });
+moveInd(); requestAnimationFrame(() => { moveInd(); $('#tabs').classList.add('ready'); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveInd);
 function setupPanels() {
   const tab = $('#tab-layout'); let st = {};
   try { st = JSON.parse(localStorage.getItem('zero-panels') || '{}'); } catch {}

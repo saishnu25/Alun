@@ -65,19 +65,19 @@ const W = (type, x, y, w, h, opts = {}) => ({ id: makeId(), type, x, y, w, h, op
 function defaultLayouts() {
   return {
     landscape: {
-      cols: 12, rows: 6,
+      cols: 12, rows: 12,
       widgets: [
-        W('cpu', 0, 0, 3, 2), W('gpu', 3, 0, 3, 2), W('graph', 0, 2, 6, 2, { series: ['cpu', 'gpu'] }),
-        W('ram', 0, 4, 3, 1), W('vram', 3, 4, 3, 1), W('net', 0, 5, 3, 1), W('disk', 3, 5, 3, 1),
-        W('deck', 6, 0, 6, 6, { cols: 4, pages: defaultPages() }),
+        W('cpu', 0, 0, 3, 4), W('gpu', 3, 0, 3, 4), W('graph', 0, 4, 6, 4, { series: ['cpu', 'gpu'] }),
+        W('ram', 0, 8, 3, 2), W('vram', 3, 8, 3, 2), W('net', 0, 10, 3, 2), W('disk', 3, 10, 3, 2),
+        W('deck', 6, 0, 6, 12, { cols: 4, pages: defaultPages() }),
       ],
     },
     portrait: {
-      cols: 6, rows: 12,
+      cols: 6, rows: 24,
       widgets: [
-        W('cpu', 0, 0, 3, 2), W('gpu', 3, 0, 3, 2), W('graph', 0, 2, 6, 2, { series: ['cpu', 'gpu'] }),
-        W('ram', 0, 4, 3, 1), W('vram', 3, 4, 3, 1), W('net', 0, 5, 3, 1), W('disk', 3, 5, 3, 1),
-        W('deck', 0, 6, 6, 6, { cols: 4, pages: defaultPages() }),
+        W('cpu', 0, 0, 3, 4), W('gpu', 3, 0, 3, 4), W('graph', 0, 4, 6, 4, { series: ['cpu', 'gpu'] }),
+        W('ram', 0, 8, 3, 2), W('vram', 3, 8, 3, 2), W('net', 0, 10, 3, 2), W('disk', 3, 10, 3, 2),
+        W('deck', 0, 12, 6, 12, { cols: 4, pages: defaultPages() }),
       ],
     },
   };
@@ -86,6 +86,7 @@ function defaultLayouts() {
 function defaultLayout() {
   return {
     version: 1,
+    fine: 1,
     activeProfile: 'main',
     theme: { mode: 'dark', bg: '#1c1b1a', card: '#2a2927', text: '#f1efe8', cpu: '#6ea8fe', gpu: '#a8cbff' },
     profiles: [{ id: 'main', name: 'Main', layouts: defaultLayouts() }],

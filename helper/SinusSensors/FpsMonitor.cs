@@ -19,6 +19,10 @@ sealed class FpsMonitor
     static readonly Guid Dxgi = new("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");   // Microsoft-Windows-DXGI
     static readonly Guid D3D9 = new("783ACA0A-790E-4D7F-8451-AA850511C6B9");   // Microsoft-Windows-D3D9
 
+    // processes that present frames but are not games: the desktop compositor, shell, and Sinus itself
+    static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase)
+        { "dwm", "explorer", "electron", "Sinus", "SinusSensors", "msedgewebview2", "ShellExperienceHost", "SearchHost", "StartMenuExperienceHost" };
+
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 
@@ -107,11 +111,11 @@ sealed class FpsMonitor
                 int n = 0;
                 for (int i = list.Count - 1; i >= 0 && list[i] >= newest - 1000; i--) n++;
                 if (n < 5) continue;
-                if (pid == fg) { best = pid; bestFps = n; break; }
+                if (pid == fg && !Ignored.Contains(NameOf(pid))) { best = pid; bestFps = n; break; }
                 if (n > bestFps)
                 {
                     string nm = NameOf(pid);
-                    if (nm.Equals("dwm", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (Ignored.Contains(nm)) continue;
                     best = pid; bestFps = n;
                 }
             }
