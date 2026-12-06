@@ -196,6 +196,8 @@ class Store extends EventEmitter {
     if ('tempUnit' in s) out.tempUnit = s.tempUnit === 'F' ? 'F' : 'C';
     if ('startWithWindows' in s) out.startWithWindows = !!s.startWithWindows;
     if ('closeToTray' in s) out.closeToTray = !!s.closeToTray;
+    if ('https' in s) out.https = !!s.https;
+    if ('tourSeen' in s) out.tourSeen = !!s.tourSeen;
     return out;
   }
 
