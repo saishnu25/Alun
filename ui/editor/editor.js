@@ -362,6 +362,12 @@ function applyMode() {
   root.style.setProperty('--e-accent-fg', (0.299 * r + 0.587 * g + 0.114 * bl) > 150 ? '#1a1917' : '#ffffff');
 }
 
+/* top bar: text next to the icons, or icons only (the highlight is re-measured because the buttons change width) */
+function applyTabsMode() {
+  document.documentElement.dataset.tabs = S && S.settings.compactTabs ? 'icons' : 'text';
+  requestAnimationFrame(() => { moveInd(); setTimeout(moveInd, 60); });
+}
+
 function renderCanvas() {
   const canvas = $('#canvas'), s = curSet(), st = STAGE[orient];
   canvas.style.width = st.w + 'px'; canvas.style.height = st.h + 'px';
@@ -672,6 +678,7 @@ function renderSettings() {
       check('Start Sinus when Windows starts', st.startWithWindows, (v) => saveSettings({ startWithWindows: v }, true)),
       check('Keep running in the tray when I close the window', st.closeToTray, (v) => saveSettings({ closeToTray: v }, true)),
       el('div', { class: 'help' }, 'Off (default): closing the window quits Sinus completely. The device only works while Sinus is running. Tray → Quit always exits everything.'),
+      check('Icons only in the top bar (hover an icon to see its name)', st.compactTabs, (v) => { saveSettings({ compactTabs: v }, true); applyTabsMode(); }),
     ),
     el('div', { class: 'sec' }, el('h3', {}, 'Appearance'),
       el('div', { class: 'help' }, 'Applies to the device screen and this editor.'),
@@ -748,7 +755,7 @@ function runTour() {
   const tabNow = () => (document.querySelector('#tabs button.on') || {}).dataset.tab;
   const back = tabNow();
   startTour({
-    switchTab: (t) => { const b = document.querySelector(`#tabs button[data-tab=${t}]`); if (b && tabNow() !== t) b.click(); },
+    switchTab: (t) => { const b = document.querySelector(`#tabs button[data-tab=${t}]`); if (b && tabNow() !== t) { b.click(); return true; } return false; },
     onDone: () => {
       touring = false;
       if (!S.settings.tourSeen) saveSettings({ tourSeen: true }, true);
@@ -926,6 +933,7 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   profileId = S.layout.activeProfile;
   baseline = JSON.stringify(S.layout); updateUndoButtons();
   units.temp = S.settings.tempUnit;
+  applyTabsMode();
   renderAll();
   connectWs();
   if (startTab === 'settings') document.querySelector('#tabs button[data-tab=settings]').click();

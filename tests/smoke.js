@@ -129,6 +129,11 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   const ta = await (await fetch(base + '/api/test-action', { method: 'POST', headers: { ...admin, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: { type: 'url', url: 'https://x.y' } }) })).json();
   assert.ok(ta.ok);
   const qr = await (await fetch(base + '/api/qr', { headers: admin })).json(); assert.ok(qr.dataUrl.startsWith('data:image/png'));
+  // the "icons only" tab bar preference is saved as a plain true/false
+  const putSettings = async (body) => (await fetch(base + '/api/settings', { method: 'PUT', headers: { ...admin, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  assert.strictEqual((await putSettings({ compactTabs: true })).compactTabs, true);
+  assert.strictEqual((await putSettings({ compactTabs: 'yes please' })).compactTabs, true, 'any value is cast to a boolean');
+  assert.strictEqual((await putSettings({ compactTabs: false })).compactTabs, false);
   const np = await (await fetch(base + '/api/regenerate-pin', { method: 'POST', headers: admin })).json(); assert.notStrictEqual(np.pin, '424242');
 
   // HTTPS is always on: the same port answers TLS (devices) and plain http (this PC only); websocket works over wss

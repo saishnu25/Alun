@@ -6,7 +6,7 @@ const STEPS = [
   { tab: 'layout', target: '#left', side: 'right', title: 'Profiles and layout', text: 'A profile is a complete screen. Make several (gaming, work, streaming), pick which one is your Favorite (the one your device opens on), choose Landscape or Portrait, and set the grid size. Add widgets such as CPU, GPU, graphs, clock or a button deck from the list below.' },
   { tab: 'layout', target: '#frame', side: 'left', title: 'Your device screen', text: 'This is a live preview of the device. Drag a widget to move it, drag a corner to resize it, press Delete to remove it and use the arrow keys to nudge it. Everything saves automatically.' },
   { tab: 'layout', target: '#right', side: 'left', title: 'Widget settings', text: 'Click a widget to edit it here: colours, titles, which sensor to show. For a button deck you also set what each button does: hotkeys, media keys, typing text, opening links or apps.' },
-  { tab: 'layout', target: '#undo', side: 'bottom', title: 'Undo and redo', text: 'Made a mistake? Undo and redo (Ctrl+Z / Ctrl+Y) cover every layout change.' },
+  { tab: 'layout', target: '#undo, #redo', side: 'bottom', title: 'Undo and redo', text: 'Made a mistake? Undo and redo (Ctrl+Z / Ctrl+Y) cover every layout change.' },
   { tab: 'connect', target: '#connect .sec', side: 'bottom', title: 'Connect your device', text: 'Put your device on the same Wi-Fi as this PC, scan the QR code (or type the address) and enter the PIN. Then add it to your Home Screen for a full-screen app.' },
   { tab: 'settings', target: '#settings .sec', side: 'bottom', title: 'Settings', text: 'Temperature unit, update speed, starting with Windows, the server port for your device connection, and the look of the device screen.' },
   { tab: 'settings', target: '#helper-sec', side: 'top', title: 'Hardware sensors', text: 'Install the built-in sensor helper once to get CPU temperature, power, fans and FPS. It asks for administrator approval one time.' },
@@ -22,17 +22,27 @@ export function startTour({ switchTab, onDone }) {
   const spot = root.querySelector('.tour-spot'), card = root.querySelector('.tour-card');
   let i = 0, token = 0;
 
-  const waitFor = async (sel) => {
-    for (let n = 0; n < 20; n++) { const e = document.querySelector(sel); if (e && e.getBoundingClientRect().width > 0) return e; await new Promise((r) => setTimeout(r, 80)); }
-    return null;
-  };
+  // a step's target is one element, or several separated by a comma (Undo and Redo together); each part is its FIRST match
+  const visible = (sel) => sel.split(',').map((part) => document.querySelector(part.trim())).filter((e) => e && e.getBoundingClientRect().width > 0);
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  const sig = (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(','); }).join('|');
+  // Resolves as soon as the target is on screen and has stopped moving (about 3 frames), instead of after a fixed delay.
+  async function waitFor(sel) {
+    const t0 = performance.now(); let last = '', same = 0;
+    while (performance.now() - t0 < 1500) {
+      const els = visible(sel);
+      if (els.length) { const k = sig(els); same = k === last ? same + 1 : 0; last = k; if (same >= 2) return els; } else { last = ''; same = 0; }
+      await frame();
+    }
+    return visible(sel);
+  }
 
   async function show() {
     const my = ++token, s = STEPS[i];
-    if (s.tab) { switchTab(s.tab); await new Promise((r) => setTimeout(r, 350)); }
-    const t = s.target ? await waitFor(s.target) : null;
+    if (s.tab) switchTab(s.tab);
+    const t = s.target ? await waitFor(s.target) : [];
     if (my !== token) return;
-    if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' });
+    if (t[0] && t[0].scrollIntoView) t[0].scrollIntoView({ block: 'nearest' });
     card.innerHTML = '';
     const h = document.createElement('h3'); h.textContent = s.title;
     const p = document.createElement('p'); p.textContent = s.text;
@@ -48,22 +58,29 @@ export function startTour({ switchTab, onDone }) {
     btns.append(next);
     card.append(h, p, dots, btns);
     place(t, s.side);
+    card.classList.add('go'); // from the second placement on, the card glides along with the outline
     next.focus();
+    // catch a layout that settles a moment later (a tab drawing its content)
+    setTimeout(() => { if (my === token && s.target) place(visible(s.target), s.side); }, 250);
   }
 
-  function place(t, side) {
+  function place(els, side) {
     const W = innerWidth, H = innerHeight, m = 12;
     const cw = Math.min(380, W - 24);
     card.style.width = cw + 'px'; // set the width first, so the height measured below is the real one
-    if (!t) {
+    if (!els || !els.length) {
       // no target (welcome / last step): centre the card in the window
       spot.style.cssText = 'display:none';
       const ch = card.offsetHeight || 200;
       card.style.cssText = `width:${cw}px;left:${(W - cw) / 2}px;top:${Math.max(12, (H - ch) / 2)}px`;
       return;
     }
-    const r = t.getBoundingClientRect(), pad = 6;
-    const x = Math.max(0, r.left - pad), y = Math.max(0, r.top - pad), w = Math.min(W - x, r.width + pad * 2), h = Math.min(H - y, r.height + pad * 2);
+    // one box around all targets (Undo and Redo together), kept 3 px inside the window so its ring is never cut off
+    let l = Infinity, tp = Infinity, rt = -Infinity, bt = -Infinity;
+    for (const e of els) { const r = e.getBoundingClientRect(); l = Math.min(l, r.left); tp = Math.min(tp, r.top); rt = Math.max(rt, r.right); bt = Math.max(bt, r.bottom); }
+    const pad = 6, edge = 3;
+    const x = Math.max(edge, l - pad), y = Math.max(edge, tp - pad);
+    const w = Math.min(W - edge, rt + pad) - x, h = Math.min(H - edge, bt + pad) - y;
     spot.style.cssText = `display:block;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     const ch = card.offsetHeight || 200;
     let left, top;
@@ -86,7 +103,7 @@ export function startTour({ switchTab, onDone }) {
     root.remove();
     onDone && onDone();
   }
-  const relayout = () => { const s = STEPS[i]; place(s.target ? document.querySelector(s.target) : null, s.side); };
+  const relayout = () => { const s = STEPS[i]; place(s.target ? visible(s.target) : [], s.side); };
   function onKey(e) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (i < STEPS.length - 1) go(1); }

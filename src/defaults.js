@@ -103,6 +103,7 @@ function defaultSettings() {
     startWithWindows: false,
     closeToTray: false,
     tourSeen: false,
+    compactTabs: false,
   };
 }
 

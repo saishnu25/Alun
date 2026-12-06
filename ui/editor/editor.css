@@ -25,6 +25,14 @@ button { cursor: pointer; }
 #tabs button:hover { color: var(--e-text); }
 #tabs button.on { color: var(--e-text); }
 #tabs button.on .ico { color: var(--e-accent); }
+/* "Icons only" (Settings > General): the text goes away and the name shows in a bubble on hover or keyboard focus */
+html[data-tabs=icons] #tabs .tab-text { display: none; }
+html[data-tabs=icons] #tabs button { padding: 7px 12px; }
+html[data-tabs=icons] #tabs button .ico { font-size: 17px; }
+html[data-tabs=icons] #tabs button:hover::after, html[data-tabs=icons] #tabs button:focus-visible::after {
+  content: attr(data-label); position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  padding: 4px 10px; border-radius: 8px; background: var(--e-panel2); color: var(--e-text); border: 1px solid var(--e-line);
+  font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: var(--e-shadow); pointer-events: none; z-index: 60; }
 .grow { flex: 1; }
 .chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--e-panel2); color: var(--e-muted); border: 1px solid var(--e-line); }
 .chip.ok { color: var(--e-ok); border-color: color-mix(in srgb, var(--e-ok) 45%, var(--e-line)); } .chip.bad { color: #e8a13a; border-color: color-mix(in srgb, #e8a13a 45%, var(--e-line)); }
@@ -221,8 +229,11 @@ h4 { margin: 18px 0 8px; }
 /* ---------- guided tour ---------- */
 #tour { position: fixed; inset: 0; z-index: 100; }
 .tour-block { position: absolute; inset: 0; }
-.tour-spot { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.62); outline: 2px solid var(--e-accent); pointer-events: none; transition: left .25s, top .25s, width .25s, height .25s; }
+/* the ring is drawn inside the box (inset shadow), so it can never fall outside the window */
+.tour-spot { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.62), inset 0 0 0 2px var(--e-accent); pointer-events: none;
+  transition: left .3s cubic-bezier(.3, .9, .3, 1), top .3s cubic-bezier(.3, .9, .3, 1), width .3s cubic-bezier(.3, .9, .3, 1), height .3s cubic-bezier(.3, .9, .3, 1); }
 #tour:has(.tour-spot[style*="display:none"]) .tour-block { background: rgba(0,0,0,.62); }
+.tour-card.go { transition: left .3s cubic-bezier(.3, .9, .3, 1), top .3s cubic-bezier(.3, .9, .3, 1), width .3s cubic-bezier(.3, .9, .3, 1); }
 .tour-card { position: absolute; background: var(--e-panel); color: var(--e-text); border: 1px solid var(--e-line); border-radius: 14px; padding: 16px 18px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
 .tour-card h3 { margin: 0 0 6px; font-size: 15px; }
 .tour-card p { margin: 0 0 12px; color: var(--e-muted); font-size: 13px; line-height: 1.5; }
