@@ -28,11 +28,30 @@ jobs:
         run: helper\build-helper.bat nopause
       - name: Install packages
         run: npm install --no-audit --no-fund
-      - name: Build installer and publish release
-        run: npx --yes electron-builder --win --publish always
+      # Build only. electron-builder's own publishing uploads its files in parallel, and each upload that finds
+      # no release creates one, so v1.0.2 and v1.0.3 came out as two releases with the files split between them.
+      - name: Build installer
+        run: npx --yes electron-builder --win --publish never
+      - name: Publish release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # electron-builder can report success after an upload silently failed; make that a red build instead
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          exe="dist/Sinus-Setup-$v.exe"
+          for f in "$exe" "$exe.blockmap" dist/latest.yml; do
+            [ -f "$f" ] || { echo "::error::the build did not produce $f"; exit 1; }
+          done
+          # one release, made as a draft so nobody sees it half-filled; installer first, latest.yml last,
+          # so an app checking for updates never finds a latest.yml whose installer isn't there yet
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "$v" --notes "$(git log -1 --format=%B)"
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$exe" "$exe.blockmap" --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/latest.yml --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+      # a last look at what users actually get
       - name: Check the release has every file
         shell: bash
         env:
