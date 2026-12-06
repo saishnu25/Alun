@@ -31,24 +31,48 @@ ipcMain.handle('sinus:pick-file', async (e) => {
 
 /* ---------- auto-update (installed app only; reads new versions from this project's GitHub Releases) ---------- */
 let updater = null, updateReady = null;
+// Shown in Settings > Updates. state: dev | idle | checking | downloading | ready | uptodate | error
+const upd = { state: 'dev', version: app.getVersion(), latest: null, percent: 0, error: '' };
+function setUpd(patch) {
+  Object.assign(upd, patch);
+  if (win && !win.isDestroyed()) win.webContents.send('sinus:update-state', upd);
+  if (tray) buildTray();
+}
+const fromEditor = (e) => !!(core && e.senderFrame && String(e.senderFrame.url).startsWith(`http://127.0.0.1:${core.info().port}/`));
+function checkNow() {
+  if (!updater || upd.state === 'checking' || upd.state === 'downloading' || upd.state === 'ready') return Promise.resolve();
+  setUpd({ state: 'checking', error: '' });
+  return updater.checkForUpdates().then((r) => {
+    // update-available / update-not-available events set the final state; this only covers a result with neither
+    if (upd.state === 'checking') setUpd({ state: 'uptodate', latest: (r && r.updateInfo && r.updateInfo.version) || app.getVersion() });
+  }).catch((e) => setUpd({ state: 'error', error: String((e && e.message) || e).split('\n')[0].slice(0, 200) }));
+}
+ipcMain.handle('sinus:update-get', (e) => (fromEditor(e) ? upd : null));
+ipcMain.handle('sinus:update-check', (e) => { if (fromEditor(e)) checkNow(); return upd; });
+ipcMain.handle('sinus:update-install', (e) => { if (fromEditor(e) && updater && upd.state === 'ready') updater.quitAndInstall(); });
+
 function setupUpdates() {
   if (!app.isPackaged) return;
   try {
     updater = require('electron-updater').autoUpdater;
     updater.autoDownload = true;
     updater.autoInstallOnAppQuit = true;
+    setUpd({ state: 'idle' });
+    updater.on('checking-for-update', () => setUpd({ state: 'checking', error: '' }));
+    updater.on('update-available', (info) => setUpd({ state: 'downloading', latest: info.version, percent: 0 }));
+    updater.on('update-not-available', (info) => setUpd({ state: 'uptodate', latest: info && info.version }));
+    updater.on('download-progress', (p) => setUpd({ state: 'downloading', percent: Math.round(p.percent || 0) }));
     updater.on('update-downloaded', (info) => {
       updateReady = info.version;
-      if (tray) buildTray();
+      setUpd({ state: 'ready', latest: info.version, percent: 100 });
       dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, {
         type: 'info', buttons: ['Restart and update', 'Later'], defaultId: 0, cancelId: 1,
         title: 'Sinus update', message: `Sinus ${info.version} is ready`, detail: 'Restart now to finish updating, or it will install the next time you close Sinus.',
       }).then((r) => { if (r.response === 0) updater.quitAndInstall(); });
     });
-    updater.on('error', (e) => console.log('updater:', e && e.message));
-    const check = () => updater.checkForUpdates().catch(() => {});
-    setTimeout(check, 8000);
-    setInterval(check, 6 * 3600 * 1000).unref();
+    updater.on('error', (e) => { console.log('updater:', e && e.message); setUpd({ state: 'error', error: String((e && e.message) || e).split('\n')[0].slice(0, 200) }); });
+    setTimeout(() => checkNow(), 8000);
+    setInterval(() => checkNow(), 6 * 3600 * 1000).unref();
   } catch (e) { console.log('updater unavailable:', e.message); }
 }
 
@@ -81,10 +105,10 @@ function buildTray() {
     { type: 'separator' },
     ...(app.isPackaged ? [{ label: updateReady ? `Install update ${updateReady} and restart` : 'Check for updates', click: () => {
       if (updateReady && updater) return updater.quitAndInstall();
-      if (!updater) return;
-      updater.checkForUpdates().then((r) => {
-        if (!r || !r.updateInfo || r.updateInfo.version === app.getVersion()) dialog.showMessageBox({ type: 'info', title: 'Sinus', message: 'You are up to date.', detail: `Version ${app.getVersion()}` });
-      }).catch((e) => dialog.showErrorBox('Sinus', `Could not check for updates: ${e.message}`));
+      checkNow().then(() => {
+        if (upd.state === 'uptodate') dialog.showMessageBox({ type: 'info', title: 'Sinus', message: 'You are up to date.', detail: `Version ${app.getVersion()}` });
+        else if (upd.state === 'error') dialog.showErrorBox('Sinus', `Could not check for updates: ${upd.error}`);
+      });
     } }, { type: 'separator' }] : []),
     { label: 'Quit', click: () => app.quit() },
   ]));

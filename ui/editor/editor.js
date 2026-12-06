@@ -1,3 +1,4 @@
+import { startTour } from './tour.js';
 import { TYPES, renderLayout, place, applyTheme, pushHistory, iconHtml } from '/shared/widgets.js';
 
 const [token, startTab] = location.hash.slice(1).split('/');
@@ -664,6 +665,8 @@ function renderSettings() {
     el('div', { class: 'sec' }, el('h3', {}, 'Connection'),
       portRow(st),
       el('div', { class: 'help' }, 'Type a port (or press the dice for a random one), then Apply. The server restarts and the app reopens here; re-add the phone shortcut afterwards.'),
+      check('Use HTTPS for the phone connection', !!st.https, (v) => { setSaved('Restarting\u2026'); saveSettings({ https: v }, true); setTimeout(() => setSaved('Saved \u2713'), 1200); }),
+      el('div', { class: 'help' }, 'Encrypts what travels over your Wi-Fi between phone and PC. Sinus makes its own certificate, so your phone will show a one-time "not private / not secure" warning: choose Advanced, then continue to the address. Re-scan the QR code on the Connect tab afterwards. Off by default; plain http works fine on a home network you trust.'),
       row('LibreHardwareMonitor URL (fallback)', textIn(st.lhmUrl, (v) => saveSettings({ lhmUrl: v }), 'http://localhost:8085/data.json')),
       el('div', { class: 'help' }, 'Only used if the built-in sensor helper is not running. You can ignore this.'),
     ),
@@ -673,6 +676,10 @@ function renderSettings() {
       el('div', { class: 'modes' }, ['dark', 'light'].map((m) => el('button', { class: 'mode ' + m + (th.mode === m ? ' on' : ''), onclick: () => setMode(m) }, el('span', { class: 'sw' }), m === 'dark' ? 'Dark' : 'Light'))),
       el('div', { class: 'help', style: 'margin-top:12px' }, 'Accent colours (CPU / GPU)'),
       el('div', { class: 'accents' }, ACCENTS.map((a) => { const c = a[th.mode === 'light' ? 'light' : 'dark']; return el('button', { class: 'acc' + (c[0] === th.cpu ? ' on' : ''), title: a.n, onclick: () => setAccent(a) }, el('i', { style: `background:${c[0]}` }), el('i', { style: `background:${c[1]}` })); }))),
+    el('div', { class: 'sec', id: 'updates-sec' }, el('h3', {}, 'Updates')),
+    el('div', { class: 'sec', id: 'help-sec' }, el('h3', {}, 'Help'),
+      el('div', { class: 'help' }, 'New here? A short guided tour of the editor, Connect and Settings.'),
+      el('div', { class: 'btns' }, el('button', { class: 'btn', onclick: () => runTour() }, ic('circle-help'), 'Take the tour'))),
     el('div', { class: 'sec' }, el('h3', {}, 'About'),
       el('div', { class: 'help' }, `Sinus${S.version ? ' v' + S.version : ''}: a side-screen dashboard and button deck for your PC.`),
       el('div', { class: 'help' }, 'Hardware sensors use LibreHardwareMonitorLib (MPL-2.0). Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.'),
@@ -686,6 +693,55 @@ function renderSettings() {
         el('button', { class: 'btn danger', onclick: async () => { if (!(await askConfirm('Reset layout', 'Replace ALL profiles, layouts and buttons with the defaults?'))) return; S.layout = await api('POST', '/api/reset-layout'); profileId = S.layout.activeProfile; selId = null; renderAll(); } }, 'Reset to defaults'))),
   );
   renderHelper();
+  renderUpdates();
+}
+
+/* ---------- updates ---------- */
+let updState = null, updHooked = false;
+const sn = () => window.sinusNative && window.sinusNative.updates;
+async function renderUpdates() {
+  const box = $('#updates-sec'); if (!box) return;
+  const u = sn();
+  const keep = box.firstChild; box.innerHTML = ''; box.append(keep);
+  const ver = `Sinus v${S.version || '?'}`;
+  if (!u) { box.append(el('div', { class: 'help' }, ver), el('div', { class: 'help' }, 'Updates are managed in the Sinus desktop app. Open this page from the app to check for updates.')); return; }
+  if (!updHooked) { updHooked = true; u.onState((s) => { updState = s; if ($('#updates-sec')) renderUpdates(); }); }
+  if (!updState) updState = await u.get();
+  const s = updState || { state: 'dev' };
+  const line = {
+    dev: 'Running from source: update by pulling the latest files from GitHub and starting Sinus again. The installed app (setup .exe) updates itself.',
+    idle: 'Not checked yet this session.',
+    checking: 'Checking for updates\u2026',
+    uptodate: `You are on the latest version${s.latest ? ' (v' + s.latest + ')' : ''}.`,
+    downloading: `Version ${s.latest || ''} found. Downloading\u2026 ${s.percent || 0}%`,
+    ready: `Version ${s.latest} is downloaded and ready to install.`,
+    error: `Could not check for updates${s.error ? ': ' + s.error : '.'}`,
+  }[s.state] || '';
+  box.append(
+    el('div', { class: 'upd-line' }, el('b', {}, ver), el('span', { class: 'dot ' + (s.state === 'error' ? 'bad' : s.state === 'dev' ? '' : 'ok') })),
+    el('div', { class: 'help' + (s.state === 'error' ? ' warn' : '') }, line),
+    s.state === 'downloading' ? el('div', { class: 'upd-bar' }, el('i', { style: `width:${s.percent || 0}%` })) : '',
+    el('div', { class: 'btns' },
+      s.state === 'ready' ? el('button', { class: 'btn primary', onclick: () => u.install() }, 'Restart and update') : '',
+      el('button', { class: 'btn', disabled: s.state === 'dev' || s.state === 'checking' || s.state === 'downloading' || s.state === 'ready', onclick: () => u.check() }, ic('refresh-cw'), 'Check for updates')),
+    el('div', { class: 'help' }, 'Sinus also checks by itself every few hours. Your layouts and settings are never touched by an update.'),
+  );
+}
+
+/* ---------- guided tour ---------- */
+let touring = false;
+function runTour() {
+  if (touring) return; touring = true;
+  const tabNow = () => (document.querySelector('#tabs button.on') || {}).dataset.tab;
+  const back = tabNow();
+  startTour({
+    switchTab: (t) => { const b = document.querySelector(`#tabs button[data-tab=${t}]`); if (b && tabNow() !== t) b.click(); },
+    onDone: () => {
+      touring = false;
+      if (!S.settings.tourSeen) saveSettings({ tourSeen: true }, true);
+      const b = document.querySelector(`#tabs button[data-tab=${back || 'layout'}]`); if (b) b.click();
+    },
+  });
 }
 
 /* ---------- built-in sensor helper ---------- */
@@ -835,6 +891,7 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
 (async function boot() {
   setupPanels();
   $('#undo').onclick = undo; $('#redo').onclick = redo;
+  $('#tour-btn').onclick = runTour;
   if (!token) { document.body.innerHTML = '<p style="padding:30px">Open this editor from the Sinus app.</p>'; return; }
   S = await api('GET', '/api/state');
   profileId = S.layout.activeProfile;
@@ -843,4 +900,5 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   renderAll();
   connectWs();
   if (startTab === 'settings') document.querySelector('#tabs button[data-tab=settings]').click();
+  if (!S.settings.tourSeen) setTimeout(runTour, 900);
 })();

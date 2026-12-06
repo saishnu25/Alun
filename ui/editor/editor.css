@@ -209,3 +209,19 @@ h4 { margin: 18px 0 8px; }
 .portrow { display: flex; gap: 6px; align-items: center; } .portrow input { flex: 1; min-width: 0; }
 .tile.dragging { opacity: .35; border-style: dashed; }
 .tile { cursor: grab; } .tile:active { cursor: grabbing; }
+
+/* ---------- guided tour ---------- */
+#tour { position: fixed; inset: 0; z-index: 100; }
+.tour-block { position: absolute; inset: 0; }
+.tour-spot { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.62); outline: 2px solid var(--e-accent); pointer-events: none; transition: left .25s, top .25s, width .25s, height .25s; }
+#tour:has(.tour-spot[style*="display:none"]) .tour-block { background: rgba(0,0,0,.62); }
+.tour-card { position: absolute; background: var(--e-panel); color: var(--e-text); border: 1px solid var(--e-line); border-radius: 14px; padding: 16px 18px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+.tour-card h3 { margin: 0 0 6px; font-size: 15px; }
+.tour-card p { margin: 0 0 12px; color: var(--e-muted); font-size: 13px; line-height: 1.5; }
+.tour-dots { display: flex; gap: 5px; margin-bottom: 12px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--e-line); }
+.tour-dots i.on { background: var(--e-accent); }
+.tour-btns { display: flex; gap: 8px; align-items: center; }
+.upd-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.upd-bar { height: 6px; border-radius: 4px; background: var(--e-panel2); overflow: hidden; max-width: 280px; margin-top: 8px; }
+.upd-bar i { display: block; height: 100%; background: var(--e-accent); transition: width .3s; }

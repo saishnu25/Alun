@@ -1,0 +1,91 @@
+// Guided tour: dims the page, spotlights one part of the editor at a time and explains it.
+// Steps may switch tabs. The caller supplies callbacks so this file stays free of editor state.
+
+const STEPS = [
+  { title: 'Welcome to Sinus', text: 'Sinus turns your phone into a live PC dashboard and a button deck. This 1-minute tour shows where everything is. You can skip it any time and replay it from Settings.' },
+  { tab: 'layout', target: '#left', side: 'right', title: 'Profiles and layout', text: 'A profile is a complete screen. Make several (gaming, work, streaming), pick which one is your Favorite (the one your phone opens on), choose Landscape or Portrait, and set the grid size. Add widgets such as CPU, GPU, graphs, clock or a button deck from the list below.' },
+  { tab: 'layout', target: '#frame', side: 'left', title: 'Your phone screen', text: 'This is a live preview of the phone. Drag a widget to move it, drag a corner to resize it, press Delete to remove it and use the arrow keys to nudge it. Everything saves automatically.' },
+  { tab: 'layout', target: '#right', side: 'left', title: 'Widget settings', text: 'Click a widget to edit it here: colours, titles, which sensor to show. For a button deck you also set what each button does: hotkeys, media keys, typing text, opening links or apps.' },
+  { tab: 'layout', target: '#undo', side: 'bottom', title: 'Undo and redo', text: 'Made a mistake? Undo and redo (Ctrl+Z / Ctrl+Y) cover every layout change.' },
+  { tab: 'connect', target: '#connect .sec', side: 'bottom', title: 'Connect your phone', text: 'Put your phone on the same Wi-Fi as this PC, scan the QR code (or type the address) and enter the PIN. Then add it to your Home Screen for a full-screen app.' },
+  { tab: 'settings', target: '#settings .sec', side: 'bottom', title: 'Settings', text: 'Temperature unit, update speed, starting with Windows, and the server port and optional HTTPS for your phone connection.' },
+  { tab: 'settings', target: '#helper-sec', side: 'top', title: 'Hardware sensors', text: 'Install the built-in sensor helper once to get CPU temperature, power, fans and FPS. It asks for administrator approval one time.' },
+  { tab: 'settings', target: '#updates-sec', side: 'top', title: 'Updates', text: 'See your version and check for updates here. The installed app also checks by itself and keeps your layouts and settings.' },
+  { title: 'You are all set', text: 'Replay this tour any time with the ? button at the top, or from Settings, Help.' },
+];
+
+export function startTour({ switchTab, onDone }) {
+  const root = document.createElement('div');
+  root.id = 'tour';
+  root.innerHTML = '<div class="tour-block"></div><div class="tour-spot"></div><div class="tour-card" role="dialog" aria-modal="true" aria-live="polite"></div>';
+  document.body.append(root);
+  const spot = root.querySelector('.tour-spot'), card = root.querySelector('.tour-card');
+  let i = 0, token = 0;
+
+  const waitFor = async (sel) => {
+    for (let n = 0; n < 20; n++) { const e = document.querySelector(sel); if (e && e.getBoundingClientRect().width > 0) return e; await new Promise((r) => setTimeout(r, 80)); }
+    return null;
+  };
+
+  async function show() {
+    const my = ++token, s = STEPS[i];
+    if (s.tab) { switchTab(s.tab); await new Promise((r) => setTimeout(r, 350)); }
+    const t = s.target ? await waitFor(s.target) : null;
+    if (my !== token) return;
+    if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' });
+    card.innerHTML = '';
+    const h = document.createElement('h3'); h.textContent = s.title;
+    const p = document.createElement('p'); p.textContent = s.text;
+    const dots = document.createElement('div'); dots.className = 'tour-dots';
+    STEPS.forEach((_, k) => { const d = document.createElement('i'); if (k === i) d.className = 'on'; dots.append(d); });
+    const btns = document.createElement('div'); btns.className = 'tour-btns';
+    const mk = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; b.onclick = fn; return b; };
+    const last = i === STEPS.length - 1;
+    if (!last) btns.append(mk('Skip', 'sm', () => end()));
+    const sp = document.createElement('span'); sp.style.flex = '1'; btns.append(sp);
+    if (i > 0) btns.append(mk('Back', 'sm', () => go(-1)));
+    const next = mk(last ? 'Done' : i === 0 ? 'Start' : 'Next', 'primary sm', () => (last ? end() : go(1)));
+    btns.append(next);
+    card.append(h, p, dots, btns);
+    place(t, s.side);
+    next.focus();
+  }
+
+  function place(t, side) {
+    const W = innerWidth, H = innerHeight, m = 12;
+    if (!t) { spot.style.cssText = 'display:none'; card.style.cssText = `left:${(W - Math.min(380, W - 24)) / 2}px;top:${Math.max(24, H / 2 - 120)}px`; return; }
+    const r = t.getBoundingClientRect(), pad = 6;
+    const x = Math.max(0, r.left - pad), y = Math.max(0, r.top - pad), w = Math.min(W - x, r.width + pad * 2), h = Math.min(H - y, r.height + pad * 2);
+    spot.style.cssText = `display:block;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    const cw = Math.min(380, W - 24), ch = card.offsetHeight || 200;
+    let left, top;
+    const fits = { right: x + w + m + cw <= W, left: x - m - cw >= 0, bottom: y + h + m + ch <= H, top: y - m - ch >= 0 };
+    const order = [side, 'bottom', 'right', 'left', 'top'];
+    const pick = order.find((o) => fits[o]) || 'inside';
+    if (pick === 'right') { left = x + w + m; top = y; }
+    else if (pick === 'left') { left = x - m - cw; top = y; }
+    else if (pick === 'bottom') { left = x; top = y + h + m; }
+    else if (pick === 'top') { left = x; top = y - m - ch; }
+    else { left = x + 16; top = y + 16; }
+    left = Math.min(Math.max(12, left), W - cw - 12); top = Math.min(Math.max(12, top), H - ch - 12);
+    card.style.cssText = `left:${left}px;top:${top}px;width:${cw}px`;
+  }
+
+  const go = (d) => { i = Math.min(STEPS.length - 1, Math.max(0, i + d)); show(); };
+  function end() {
+    token++;
+    window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', relayout);
+    root.remove();
+    onDone && onDone();
+  }
+  const relayout = () => { const s = STEPS[i]; place(s.target ? document.querySelector(s.target) : null, s.side); };
+  function onKey(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (i < STEPS.length - 1) go(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); go(-1); }
+  }
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('resize', relayout);
+  show();
+  return { end };
+}
