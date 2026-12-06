@@ -147,7 +147,7 @@ function findAction(layout, id) {
     for (const set of Object.values(p.layouts)) {
       const w = set.widgets.find((x) => x.id === wid && x.type === 'deck');
       const b = w && w.opts.pages[+pi] && w.opts.pages[+pi].buttons[+bi];
-      if (b) return { action: b.action, confirm: b.confirm };
+      if (b) return b.action;
     }
   }
   return null;
@@ -225,4 +225,4 @@ class Store extends EventEmitter {
   }
 }
 
-module.exports = { Store, normLayout, publicLayout, findAction, sensorIds, WIDGET_TYPES };
+module.exports = { Store, publicLayout, findAction, sensorIds };

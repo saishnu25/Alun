@@ -36,13 +36,14 @@ function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions,
   }
 
   store.on('settings', async (now, before) => {
-    if (srv && now.https !== before.https && now.port === before.port) {
-      try { await restart(); } catch (e) { console.log('[server] could not restart:', e.message); }
-    } else if (srv && now.port !== before.port) {
+    if (srv && (now.port !== before.port || now.https !== before.https)) {
       try { await restart(); } catch (e) {
-        console.log('[server] could not use port', now.port, '-', e.message);
-        store.updateSettings({ port: before.port });
-        try { await restart(); } catch {}
+        if (now.port === before.port) { console.log('[server] could not restart:', e.message); }
+        else {
+          console.log('[server] could not use port', now.port, '-', e.message);
+          store.updateSettings({ port: before.port });
+          try { await restart(); } catch {}
+        }
       }
     }
     if (onSettings) onSettings(now, before);

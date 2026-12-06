@@ -1,5 +1,5 @@
 'use strict';
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -136,9 +136,9 @@ class Actions {
   close() {
     const p = this.proc; this.proc = null;
     if (!p) return;
-    try { if (process.platform === 'win32' && p.pid) require('child_process').spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true, timeout: 3000 }); else p.kill(); } catch {}
+    try { if (IS_WIN && p.pid) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true, timeout: 3000 }); } catch {}
     try { p.kill(); } catch {}
   }
 }
 
-module.exports = { Actions, parseCombo, escapeSendKeys };
+module.exports = { Actions, parseCombo };

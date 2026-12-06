@@ -252,7 +252,6 @@ function pushDir(s, fixed, dir) {
   }
   return false;
 }
-const pushDown = (s, f) => pushDir(s, f, 1);
 /** Makes room for `w` (already at its new spot): swap with the one it landed on, else push others down, else up. */
 function resolvePlacement(s, w, orig) {
   const hits = s.widgets.filter((o) => overlaps(w, o));

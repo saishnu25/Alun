@@ -111,7 +111,7 @@ class Stats {
     }
     const gpu = await this.gpu();
     return {
-      t: 'stats', host: os.hostname(), cpu, gpu, ram,
+      t: 'stats', cpu, gpu, ram,
       net: L.net || this.net,
       disk: { pct: diskPct, read: L.disk ? L.disk.read : null, write: L.disk ? L.disk.write : null },
       sensors,

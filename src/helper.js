@@ -118,8 +118,7 @@ class Helper {
     const src = bundledExe();
     if (!src) throw new Error('SinusSensors.exe has not been built yet. Run helper\\build-helper.bat first (see README).');
     const user = `${process.env.USERDOMAIN || ''}\\${process.env.USERNAME || os.userInfo().username}`.replace(/^\\/, '');
-    const notices = path.join(path.dirname(src));
-    const r = await elevated(INSTALL_PS, { Src: src, Dir: installDir(), User: user, Notices: notices });
+    const r = await elevated(INSTALL_PS, { Src: src, Dir: installDir(), User: user, Notices: path.dirname(src) });
     if (r.code === 1223) throw new Error('Cancelled: administrator approval is needed once to read hardware sensors.');
     if (r.code !== 0) throw new Error((r.err || r.out || 'install failed').trim().slice(0, 300));
     return true;
@@ -155,4 +154,4 @@ class Helper {
   }
 }
 
-module.exports = { Helper, installDir, bundledExe };
+module.exports = { Helper };

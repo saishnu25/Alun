@@ -107,4 +107,4 @@ function defaultSettings() {
   };
 }
 
-module.exports = { makeId, randomPin, defaultLayout, defaultLayouts, defaultSettings, defaultPages };
+module.exports = { makeId, randomPin, defaultLayout, defaultSettings };

@@ -42,7 +42,7 @@ const heat = (c) => (c == null ? '' : c >= 90 ? 'hot' : c >= 80 ? 'warn' : '');
 const loadColor = (v, base) => (v >= 95 ? 'var(--hot)' : v >= 85 ? 'var(--warn)' : base);
 
 /* ---------- icons ---------- */
-export function iconUrl(icon) {
+function iconUrl(icon) {
   const m = /^(lucide|brand):([\w-]+)$/.exec(icon || '');
   return m ? `/icons/${m[1] === 'brand' ? 'brands' : 'lucide'}/${m[2]}.svg` : null;
 }
@@ -316,7 +316,7 @@ function deckWidget(w, ctx) {
   };
 }
 
-export function createWidget(w, ctx) {
+function createWidget(w, ctx) {
   w.opts = w.opts || {};
   switch (w.type) {
     case 'cpu': case 'gpu': return ringWidget(w.type, w, ctx);

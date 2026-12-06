@@ -70,8 +70,9 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
   }
   const ensureLoop = () => { if (clients.size && !running) { stats.startNet(); tick(); } };
 
-  store.on('layout', () => clients.forEach((c) => send(c.ws, layoutMsg())));
-  store.on('settings', () => clients.forEach((c) => send(c.ws, layoutMsg())));
+  const pushLayout = () => clients.forEach((c) => send(c.ws, layoutMsg()));
+  store.on('layout', pushLayout);
+  store.on('settings', pushLayout);
 
   /* ---------------- static files ---------------- */
   function resolveStatic(p) {
@@ -235,9 +236,9 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     ws.on('message', async (raw) => {
       let m; try { m = JSON.parse(raw.toString()); } catch { return; }
       if (m.t === 'press') {
-        const found = findAction(store.layout, m.id);
-        if (!found) return send(ws, { t: 'ack', id: m.id, ok: false, err: 'unknown button' });
-        try { await actions.run(found.action); send(ws, { t: 'ack', id: m.id, ok: true }); }
+        const action = findAction(store.layout, m.id);
+        if (!action) return send(ws, { t: 'ack', id: m.id, ok: false, err: 'unknown button' });
+        try { await actions.run(action); send(ws, { t: 'ack', id: m.id, ok: true }); }
         catch (e) { console.log('[action]', e.message); send(ws, { t: 'ack', id: m.id, ok: false, err: String(e.message).slice(0, 80) }); }
       }
     });
@@ -246,7 +247,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
   }
 
   return {
-    server, info, clients,
+    info,
     listen: (port) => new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(port, '0.0.0.0', () => { server.off('error', reject); resolve(); });

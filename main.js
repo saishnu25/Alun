@@ -18,9 +18,11 @@ function applyLogin(enabled) {
   } catch (e) { console.log('login item:', e.message); }
 }
 
+// only the editor window (served from this PC) may use these
+const fromEditor = (e) => !!(core && e.senderFrame && String(e.senderFrame.url).startsWith(`http://127.0.0.1:${core.info().port}/`));
+
 ipcMain.handle('sinus:pick-file', async (e) => {
-  // only the editor window (served from this PC) may ask
-  if (!e.senderFrame || !String(e.senderFrame.url).startsWith(`http://127.0.0.1:${core.info().port}/`)) return null;
+  if (!fromEditor(e)) return null;
   const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
     title: 'Choose an app or file to launch',
     properties: ['openFile'],
@@ -38,14 +40,14 @@ function setUpd(patch) {
   if (win && !win.isDestroyed()) win.webContents.send('sinus:update-state', upd);
   if (tray) buildTray();
 }
-const fromEditor = (e) => !!(core && e.senderFrame && String(e.senderFrame.url).startsWith(`http://127.0.0.1:${core.info().port}/`));
+const errText = (e) => String((e && e.message) || e).split('\n')[0].slice(0, 200);
 function checkNow() {
   if (!updater || upd.state === 'checking' || upd.state === 'downloading' || upd.state === 'ready') return Promise.resolve();
   setUpd({ state: 'checking', error: '' });
   return updater.checkForUpdates().then((r) => {
     // update-available / update-not-available events set the final state; this only covers a result with neither
     if (upd.state === 'checking') setUpd({ state: 'uptodate', latest: (r && r.updateInfo && r.updateInfo.version) || app.getVersion() });
-  }).catch((e) => setUpd({ state: 'error', error: String((e && e.message) || e).split('\n')[0].slice(0, 200) }));
+  }).catch((e) => setUpd({ state: 'error', error: errText(e) }));
 }
 ipcMain.handle('sinus:update-get', (e) => (fromEditor(e) ? upd : null));
 ipcMain.handle('sinus:update-check', (e) => { if (fromEditor(e)) checkNow(); return upd; });
@@ -70,7 +72,7 @@ function setupUpdates() {
         title: 'Sinus update', message: `Sinus ${info.version} is ready`, detail: 'Restart now to finish updating, or it will install the next time you close Sinus.',
       }).then((r) => { if (r.response === 0) updater.quitAndInstall(); });
     });
-    updater.on('error', (e) => { console.log('updater:', e && e.message); setUpd({ state: 'error', error: String((e && e.message) || e).split('\n')[0].slice(0, 200) }); });
+    updater.on('error', (e) => { console.log('updater:', e && e.message); setUpd({ state: 'error', error: errText(e) }); });
     setTimeout(() => checkNow(), 8000);
     setInterval(() => checkNow(), 6 * 3600 * 1000).unref();
   } catch (e) { console.log('updater unavailable:', e.message); }
