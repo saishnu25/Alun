@@ -36,7 +36,14 @@ html[data-tabs=icons] #tabs button:hover::after, html[data-tabs=icons] #tabs but
 .grow { flex: 1; }
 .chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--e-panel2); color: var(--e-muted); border: 1px solid var(--e-line); }
 .chip.ok { color: var(--e-ok); border-color: color-mix(in srgb, var(--e-ok) 45%, var(--e-line)); } .chip.bad { color: #e8a13a; border-color: color-mix(in srgb, #e8a13a 45%, var(--e-line)); }
-.saved { color: var(--e-muted); font-size: 12px; min-width: 60px; text-align: right; }
+.saved { color: var(--e-muted); font-size: 12px; min-width: 60px; text-align: right; display: flex; justify-content: flex-end; align-items: center; }
+.saved .tick { position: relative; display: inline-flex; align-items: center; padding: 4px; border-radius: 6px; cursor: default; outline: none; }
+.saved .tick .ico { font-size: 16px; }
+.saved .tick:hover, .saved .tick:focus-visible { color: var(--e-text); }
+.saved .tick:hover::after, .saved .tick:focus-visible::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: 0; padding: 4px 10px; border-radius: 8px;
+  background: var(--e-panel2); color: var(--e-text); border: 1px solid var(--e-line); font-size: 12px; font-weight: 600; white-space: nowrap;
+  box-shadow: var(--e-shadow); pointer-events: none; z-index: 60; }
 
 .tab { display: none; flex: 1; min-height: 0; }
 .tab.on { display: flex; }

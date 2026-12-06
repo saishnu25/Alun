@@ -43,7 +43,13 @@ const curWidget = () => curSet().widgets.find((w) => w.id === selId);
 
 /* ---------- saving ---------- */
 let saveT = null;
-function setSaved(txt) { $('#saved').textContent = txt; }
+/* The "saved" state is just a checkmark (its name shows on hover); anything else (Saving…, Save failed, No room…) stays as text. */
+function setSaved(txt) {
+  const box = $('#saved');
+  if (/^Saved\b/.test(txt)) {
+    box.innerHTML = '<span class="tick" tabindex="0" role="img" aria-label="Saved" data-tip="Saved"><span class="ico" style="--m:url(/icons/lucide/check.svg)"></span></span>';
+  } else box.textContent = txt;
+}
 /* ----- undo / redo (layout changes made within ~0.7 s count as one step) ----- */
 const undoStack = [], redoStack = [];
 let baseline = null, windowOpen = false, winT = null, restoring = false;
@@ -932,6 +938,7 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   S = await api('GET', '/api/state');
   profileId = S.layout.activeProfile;
   baseline = JSON.stringify(S.layout); updateUndoButtons();
+  setSaved('Saved');
   units.temp = S.settings.tempUnit;
   applyTabsMode();
   renderAll();
