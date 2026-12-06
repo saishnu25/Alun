@@ -71,9 +71,17 @@ Add **FPS** from the widget list. The sensor helper counts frames from Windows' 
 technique as Intel PresentMon), so no extra app is needed. It works for DirectX games; Vulkan and some
 fullscreen-exclusive games may not be counted. It reads nothing from the game itself.
 
+## First-time tour
+
+The first time you open Sinus it shows a short guided tour. Replay it any time with the **?** button at the top or Settings > Help > **Take the tour**.
+
+## HTTPS for the phone (optional)
+
+Settings > Connection > **Use HTTPS for the phone connection** serves the phone page over TLS on the same port. Sinus creates its own self-signed certificate (kept in your config folder), so the phone shows a one-time "not private" warning that you accept once. It encrypts traffic on your Wi-Fi but is not a publicly trusted certificate. Off by default.
+
 ## Updating
 
-- **Installed app:** automatic. Sinus offers to restart when an update has downloaded.
+- **Installed app:** automatic, you never need to run the installer again. Sinus offers to restart when an update has downloaded. Settings > Updates shows your version and has a **Check for updates** button.
 - **From source:** pull the latest files (keep `node_modules`) and start it again.
 - After an update that changes the sensor helper, press **Repair / update** in Settings > Hardware Sensors (Built-In) (one admin prompt).
 

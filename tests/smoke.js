@@ -131,6 +131,19 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   const qr = await (await fetch(base + '/api/qr', { headers: admin })).json(); assert.ok(qr.dataUrl.startsWith('data:image/png'));
   const np = await (await fetch(base + '/api/regenerate-pin', { method: 'POST', headers: admin })).json(); assert.notStrictEqual(np.pin, '424242');
 
+  // optional HTTPS: same port answers both http (this PC) and TLS (phones), websocket works over wss
+  app.store.updateSettings({ https: true });
+  await until(() => app.info().https, 8000);
+  assert.ok(app.info().urls.every((u) => u.startsWith('https://')));
+  const https = require('https');
+  const body = await new Promise((res, rej) => https.get({ host: '127.0.0.1', port, path: '/', rejectUnauthorized: false }, (r) => { let d = ''; r.on('data', (c) => (d += c)); r.on('end', () => res({ code: r.statusCode, d })); }).on('error', rej));
+  assert.strictEqual(body.code, 200); assert.ok(body.d.includes('<html'));
+  assert.strictEqual((await fetch(base + '/')).status, 200, 'plain http still works on the same port');
+  const wss = await new Promise((res, rej) => { const w = new WebSocket(`wss://127.0.0.1:${port}/ws?pin=${np.pin}`, { rejectUnauthorized: false }); w.on('message', (d) => { if (JSON.parse(d).t === 'hello') res(w); }); w.on('error', rej); });
+  wss.close();
+  app.store.updateSettings({ https: false });
+  await until(() => !app.info().https, 8000);
+
   // persistence survives restart
   await app.close(); lhmSrv.close();
   const app2 = createApp({ dataDir: dir, actions: { run: async () => {}, close() {} } });

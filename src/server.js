@@ -1,5 +1,7 @@
 'use strict';
 const http = require('http');
+const https = require('https');
+const net = require('net');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -34,7 +36,7 @@ function lanIps() {
   return pick.sort((x, y) => rank(x.ip) - rank(y.ip)).map((x) => x.ip);
 }
 
-function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken }) {
+function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, tls = null }) {
   const clients = new Set();
   const fails = new Map(); // ip -> {n, until}
   let pending = 0;        // sockets still waiting to log in
@@ -48,7 +50,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
   const info = () => {
     const ips = lanIps();
     const port = server.address() ? server.address().port : store.settings.port;
-    return { ips, port, urls: ips.map((ip) => `http://${ip}:${port}`), pin: store.settings.pin, clients: [...clients].filter((c) => c.role === 'phone').length };
+    return { ips, port, https: !!tls, urls: ips.map((ip) => `${tls ? 'https' : 'http'}://${ip}:${port}`), pin: store.settings.pin, clients: [...clients].filter((c) => c.role === 'phone').length };
   };
 
   async function tick() {
@@ -168,7 +170,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
 
-  const server = http.createServer((req, res) => {
+  const handler = (req, res) => {
     // never let a bad request take the app down
     try {
       res.setHeader('X-Frame-Options', 'DENY');
@@ -180,16 +182,31 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
       serveStatic(req, res, pathname);
     } catch (e) { try { res.writeHead(500); res.end(); } catch {} }
-  });
-  server.requestTimeout = 30000; server.headersTimeout = 15000;
+  };
+  // One port serves both: plain http (this PC's own window) and, when HTTPS is on, TLS for phones.
+  // The first byte of a connection tells them apart (a TLS handshake always starts with 0x16).
+  const httpServer = http.createServer(handler);
+  const tlsServer = tls ? https.createServer(tls, handler) : null;
+  const inner = tlsServer ? [httpServer, tlsServer] : [httpServer];
+  const server = tlsServer ? net.createServer((sock) => {
+    sock.on('error', () => {});
+    const t = setTimeout(() => sock.destroy(), 10000);
+    sock.once('data', (buf) => {
+      clearTimeout(t);
+      sock.pause(); sock.unshift(buf);
+      (buf[0] === 0x16 ? tlsServer : httpServer).emit('connection', sock);
+      process.nextTick(() => sock.resume());
+    });
+  }) : httpServer;
+  inner.forEach((s) => { s.requestTimeout = 30000; s.headersTimeout = 15000; });
 
   /* ---------------- websocket ---------------- */
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
-  server.on('upgrade', (req, socket, head) => {
+  inner.forEach((s) => s.on('upgrade', (req, socket, head) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname !== '/ws') return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, req, u));
-  });
+  }));
 
   function onConnection(ws, req, u) {
     const ip = req.socket.remoteAddress;
@@ -238,8 +255,9 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken })
       clearTimeout(timer);
       clients.forEach((c) => c.ws.terminate());
       clients.clear();
+      inner.forEach((s) => s.closeAllConnections && s.closeAllConnections());
       server.close(() => resolve());
-      server.closeAllConnections && server.closeAllConnections();
+      if (server !== httpServer) server.closeAllConnections && server.closeAllConnections();
     }),
   };
 }
