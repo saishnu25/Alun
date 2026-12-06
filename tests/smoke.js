@@ -131,23 +131,41 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   const qr = await (await fetch(base + '/api/qr', { headers: admin })).json(); assert.ok(qr.dataUrl.startsWith('data:image/png'));
   const np = await (await fetch(base + '/api/regenerate-pin', { method: 'POST', headers: admin })).json(); assert.notStrictEqual(np.pin, '424242');
 
-  // optional HTTPS: same port answers both http (this PC) and TLS (phones), websocket works over wss
-  app.store.updateSettings({ https: true });
-  await until(() => app.info().https, 8000);
-  assert.ok(app.info().urls.every((u) => u.startsWith('https://')));
+  // HTTPS is always on: the same port answers TLS (phones) and plain http (this PC only); websocket works over wss
+  assert.ok(app.info().https && app.info().urls.every((u) => u.startsWith('https://')));
   const https = require('https');
-  const body = await new Promise((res, rej) => https.get({ host: '127.0.0.1', port, path: '/', rejectUnauthorized: false }, (r) => { let d = ''; r.on('data', (c) => (d += c)); r.on('end', () => res({ code: r.statusCode, d })); }).on('error', rej));
+  const tlsGet = (host, p) => new Promise((res, rej) => https.get({ host, port, path: p, rejectUnauthorized: false }, (r) => { let d = ''; r.on('data', (c) => (d += c)); r.on('end', () => res({ code: r.statusCode, d })); }).on('error', rej));
+  const body = await tlsGet('127.0.0.1', '/');
   assert.strictEqual(body.code, 200); assert.ok(body.d.includes('<html'));
-  assert.strictEqual((await fetch(base + '/')).status, 200, 'plain http still works on the same port');
+  const home = await fetch(base + '/');
+  assert.strictEqual(home.status, 200, 'plain http still works for this PC');
+  assert.ok(home.headers.get('content-security-policy').includes("script-src 'self'"), 'strict CSP is sent');
+  assert.strictEqual(home.headers.get('x-content-type-options'), 'nosniff');
   const wss = await new Promise((res, rej) => { const w = new WebSocket(`wss://127.0.0.1:${port}/ws?pin=${np.pin}`, { rejectUnauthorized: false }); w.on('message', (d) => { if (JSON.parse(d).t === 'hello') res(w); }); w.on('error', rej); });
   wss.close();
-  app.store.updateSettings({ https: false });
-  await until(() => !app.info().https, 8000);
 
-  // restarts don't leak store listeners
+  // from the network: http:// is sent to https://, plain ws:// is refused, the editor doesn't answer
+  const lan = require('../src/server').lanIps()[0];
+  if (lan) {
+    const r = await fetch(`http://${lan}:${port}/phone.js?x=1`, { redirect: 'manual' });
+    assert.strictEqual(r.status, 308); assert.strictEqual(r.headers.get('location'), `https://${lan}:${port}/phone.js?x=1`);
+    const evil = await new Promise((res) => http.get({ host: lan, port, path: '/', headers: { host: 'evil.example"><x' } }, (r2) => { r2.resume(); res(r2.headers.location); }));
+    assert.strictEqual(evil, `https://${lan}:${port}/`, 'a bad Host header never reaches the redirect');
+    assert.strictEqual((await tlsGet(lan, '/')).code, 200);
+    assert.strictEqual((await tlsGet(lan, '/app/')).code, 404, 'editor is for this PC only');
+    const plain = await new Promise((res) => { const w = new WebSocket(`ws://${lan}:${port}/ws?pin=${np.pin}`); w.on('open', () => { w.close(); res('open'); }); w.on('error', () => res('refused')); });
+    assert.strictEqual(plain, 'refused', 'no PIN over unencrypted ws from the network');
+  } else console.log('(no LAN address: skipped network checks)');
+
+  // a port change finishes even while a phone is connected over HTTPS, and restarts don't leak store listeners
   const hooks = app.store.listenerCount('layout');
-  app.store.updateSettings({ https: true }); await until(() => app.info().https, 8000);
-  app.store.updateSettings({ https: false }); await until(() => !app.info().https, 8000);
+  const serving = async (p) => { for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${p}/`)).ok) return; } catch {} await new Promise((r) => setTimeout(r, 80)); } throw new Error('port ' + p + ' never came up'); };
+  const held = new https.Agent({ keepAlive: true });
+  await new Promise((res) => https.get({ host: '127.0.0.1', port, path: '/', rejectUnauthorized: false, agent: held }, (r) => { r.resume(); r.on('end', res); }));
+  const spare = await new Promise((r) => { const s = http.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
+  app.store.updateSettings({ port: spare }); await serving(spare);
+  app.store.updateSettings({ port }); await serving(port);
+  held.destroy();
   assert.strictEqual(app.store.listenerCount('layout'), hooks, 'old servers must unhook from the store');
 
   // a busy port is refused once and the server goes back to the old one

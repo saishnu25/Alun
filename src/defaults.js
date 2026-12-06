@@ -102,7 +102,6 @@ function defaultSettings() {
     tempUnit: 'C',
     startWithWindows: false,
     closeToTray: false,
-    https: false,
     tourSeen: false,
   };
 }

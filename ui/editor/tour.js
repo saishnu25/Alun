@@ -8,7 +8,7 @@ const STEPS = [
   { tab: 'layout', target: '#right', side: 'left', title: 'Widget settings', text: 'Click a widget to edit it here: colours, titles, which sensor to show. For a button deck you also set what each button does: hotkeys, media keys, typing text, opening links or apps.' },
   { tab: 'layout', target: '#undo', side: 'bottom', title: 'Undo and redo', text: 'Made a mistake? Undo and redo (Ctrl+Z / Ctrl+Y) cover every layout change.' },
   { tab: 'connect', target: '#connect .sec', side: 'bottom', title: 'Connect your phone', text: 'Put your phone on the same Wi-Fi as this PC, scan the QR code (or type the address) and enter the PIN. Then add it to your Home Screen for a full-screen app.' },
-  { tab: 'settings', target: '#settings .sec', side: 'bottom', title: 'Settings', text: 'Temperature unit, update speed, starting with Windows, and the server port and optional HTTPS for your phone connection.' },
+  { tab: 'settings', target: '#settings .sec', side: 'bottom', title: 'Settings', text: 'Temperature unit, update speed, starting with Windows, the server port for your phone connection, and the look of the phone screen.' },
   { tab: 'settings', target: '#helper-sec', side: 'top', title: 'Hardware sensors', text: 'Install the built-in sensor helper once to get CPU temperature, power, fans and FPS. It asks for administrator approval one time.' },
   { tab: 'settings', target: '#updates-sec', side: 'top', title: 'Updates', text: 'See your version and check for updates here. The installed app also checks by itself and keeps your layouts and settings.' },
   { title: 'You are all set', text: 'Replay this tour any time with the ? button at the top, or from Settings, Help.' },
@@ -53,11 +53,19 @@ export function startTour({ switchTab, onDone }) {
 
   function place(t, side) {
     const W = innerWidth, H = innerHeight, m = 12;
-    if (!t) { spot.style.cssText = 'display:none'; card.style.cssText = `left:${(W - Math.min(380, W - 24)) / 2}px;top:${Math.max(24, H / 2 - 120)}px`; return; }
+    const cw = Math.min(380, W - 24);
+    card.style.width = cw + 'px'; // set the width first, so the height measured below is the real one
+    if (!t) {
+      // no target (welcome / last step): centre the card in the window
+      spot.style.cssText = 'display:none';
+      const ch = card.offsetHeight || 200;
+      card.style.cssText = `width:${cw}px;left:${(W - cw) / 2}px;top:${Math.max(12, (H - ch) / 2)}px`;
+      return;
+    }
     const r = t.getBoundingClientRect(), pad = 6;
     const x = Math.max(0, r.left - pad), y = Math.max(0, r.top - pad), w = Math.min(W - x, r.width + pad * 2), h = Math.min(H - y, r.height + pad * 2);
     spot.style.cssText = `display:block;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-    const cw = Math.min(380, W - 24), ch = card.offsetHeight || 200;
+    const ch = card.offsetHeight || 200;
     let left, top;
     const fits = { right: x + w + m + cw <= W, left: x - m - cw >= 0, bottom: y + h + m + ch <= H, top: y - m - ch >= 0 };
     const order = [side, 'bottom', 'right', 'left', 'top'];

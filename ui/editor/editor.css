@@ -139,12 +139,10 @@ a.btn { color: inherit; text-decoration: none; display: inline-flex; align-items
 .edge::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
 .edge.l { --m: url(/icons/lucide/panel-left.svg); } .edge.r { --m: url(/icons/lucide/panel-right.svg); }
 /* appearance */
-.modes { display: flex; gap: 10px; margin-top: 10px; }
-.mode { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; background: var(--e-bg); border: 2px solid var(--e-line); font-weight: 600; min-width: 130px; }
+.modes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.mode { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; background: var(--e-bg); border: 2px solid var(--e-line); font-weight: 600; min-width: 130px; white-space: nowrap; }
 .mode.on { border-color: var(--e-accent); }
-.mode .sw { width: 26px; height: 26px; border-radius: 8px; border: 1px solid #8884; }
-.mode.dark .sw { background: linear-gradient(135deg, #1c1b1a 50%, #2a2927 50%); }
-.mode.light .sw { background: linear-gradient(135deg, #f5f3ec 50%, #ffffff 50%); }
+.mode .sw { width: 26px; height: 26px; border-radius: 8px; border: 1px solid #8884; flex: none; }
 .accents { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .acc { display: flex; padding: 3px; gap: 3px; border-radius: 10px; background: var(--e-bg); border: 2px solid var(--e-line); }
 .acc.on { border-color: var(--e-accent); }

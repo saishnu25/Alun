@@ -59,6 +59,9 @@ Windows doesn't expose most sensors to normal apps, so Sinus includes `SinusSens
    approval **once**; Sinus itself keeps running as a normal app.
 2. Sinus starts the helper when it opens and stops it when it closes.
 
+The helper is installed in `C:\Program Files\Sinus\Sensors`, where only administrators can change it. (Before
+v1.0.3 it went in your user folder, which any program running as you could change; Sinus offers to move it.)
+
 **PawnIO (optional).** Some readings (mainly CPU temperature and some motherboard sensors) need the separate
 [PawnIO](https://pawnio.eu) driver. If it's missing, Settings > Hardware Sensors (Built-In) shows an **Install PawnIO** button that
 installs it through Windows' own package manager (`winget`, official source) after one admin prompt. Sinus doesn't bundle or
@@ -75,9 +78,9 @@ fullscreen-exclusive games may not be counted. It reads nothing from the game it
 
 The first time you open Sinus it shows a short guided tour. Replay it any time with the **?** button at the top or Settings > Help > **Take the tour**.
 
-## HTTPS for the phone (optional)
+## HTTPS for the phone
 
-Settings > Connection > **Use HTTPS for the phone connection** serves the phone page over TLS on the same port. Sinus creates its own self-signed certificate (kept in your config folder), so the phone shows a one-time "not private" warning that you accept once. It encrypts traffic on your Wi-Fi but is not a publicly trusted certificate. Off by default.
+Phones always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Sinus creates its own self-signed certificate (kept in your config folder), so the first time, the phone shows a "not private" warning that you accept once (Advanced, or Show Details on iPhone). It is not a publicly trusted certificate. An old `http://` address or Home Screen shortcut is sent on to the `https://` one. The Sinus window on the PC itself uses plain http on `127.0.0.1`, which never leaves the PC.
 
 ## Updating
 

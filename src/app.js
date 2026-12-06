@@ -20,28 +20,30 @@ function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions,
   let srv = null;
 
   async function listen() {
+    // phones always connect over HTTPS; plain http is only a fallback if no certificate could be made
     let tls = null;
-    if (store.settings.https) {
-      try { tls = await ensureCert(dataDir, lanIps()); } catch (e) { console.log('[https] could not create a certificate, using http:', e.message); }
-    }
+    try { tls = await ensureCert(dataDir, lanIps()); } catch (e) { console.log('[https] could not create a certificate, using http:', e.message); }
     srv = createServer({ store, stats, lhm, helper, actions: act, uiDir, adminToken, tls });
     await srv.listen(store.settings.port);
     lhm.start();
     return srv;
   }
 
-  async function restart() {
-    if (srv) await srv.close();
-    await listen();
+  // restarts run one after another: two at once would close each other's half-started server
+  let queue = Promise.resolve();
+  function restart() {
+    const next = queue.then(async () => { if (srv) await srv.close(); await listen(); });
+    queue = next.catch(() => {});
+    return next;
   }
 
   let revertTo = null; // set while going back to the last port that worked
   store.on('settings', async (now, before) => {
-    if (srv && (now.port !== before.port || now.https !== before.https)) {
+    if (srv && now.port !== before.port) {
       const reverting = revertTo !== null && now.port === revertTo;
       if (reverting) revertTo = null;
       try { await restart(); } catch (e) {
-        if (now.port !== before.port && !reverting) {
+        if (!reverting) {
           console.log('[server] could not use port', now.port, '-', e.message);
           revertTo = before.port;
           store.updateSettings({ port: before.port }); // emits again, which restarts on the old port

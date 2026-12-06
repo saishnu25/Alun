@@ -16,6 +16,13 @@ const MIME = {
   '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
 
+// Scripts only from this server (no inline or injected script can run); inline style attributes are used by the UI.
+const CSP = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+  "connect-src 'self' ws: wss:", "font-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'none'",
+  "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
+
 const isLoopback = (a) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
 const safeEq = (a, b) => {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
@@ -176,21 +183,39 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     // never let a bad request take the app down
     try {
       res.setHeader('X-Frame-Options', 'DENY');
-      res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+      res.setHeader('Content-Security-Policy', CSP);
       res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      const local = isLoopback(req.socket.remoteAddress);
+      // phones on the network always use HTTPS: send a plain-http visitor to the https:// address
+      if (tls && !req.socket.encrypted && !local) {
+        res.writeHead(308, { Location: `https://${hostFor(req)}${String(req.url).startsWith('/') ? req.url : '/'}` });
+        return res.end();
+      }
       let pathname;
       try { pathname = new URL(req.url, 'http://x').pathname; } catch { res.writeHead(400); return res.end(); }
       if (pathname.startsWith('/api/')) return api(req, res, pathname).catch(() => { try { res.writeHead(500); res.end(); } catch {} });
+      // the editor is only for this PC's own window
+      if ((pathname === '/app' || pathname.startsWith('/app/')) && !local) { res.writeHead(404); return res.end('Not found'); }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
       serveStatic(req, res, pathname);
     } catch (e) { try { res.writeHead(500); res.end(); } catch {} }
   };
-  // One port serves both: plain http (this PC's own window) and, when HTTPS is on, TLS for phones.
+  // the address the visitor used, if it looks like a host name or IP (it ends up in a Location header)
+  const hostFor = (req) => {
+    const h = String(req.headers.host || '');
+    return /^([\w-]+(\.[\w-]+)*|\[[0-9a-f:.]+\])(:\d{1,5})?$/i.test(h) ? h : `${lanIps()[0] || '127.0.0.1'}:${info().port}`;
+  };
+  // One port serves both: TLS for phones and plain http for this PC's own window (127.0.0.1 only).
   // The first byte of a connection tells them apart (a TLS handshake always starts with 0x16).
   const httpServer = http.createServer(handler);
   const tlsServer = tls ? https.createServer(tls, handler) : null;
   const inner = tlsServer ? [httpServer, tlsServer] : [httpServer];
+  // every socket the splitter accepted: close() must drop them, or it waits forever for a phone or a
+  // kept-alive browser connection to hang up (and a restart, e.g. a port change, never finishes)
+  const socks = new Set();
   const server = tlsServer ? net.createServer((sock) => {
+    socks.add(sock); sock.once('close', () => socks.delete(sock));
     sock.on('error', () => {});
     const t = setTimeout(() => sock.destroy(), 10000);
     sock.once('data', (buf) => {
@@ -205,7 +230,9 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
   /* ---------------- websocket ---------------- */
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   inner.forEach((s) => s.on('upgrade', (req, socket, head) => {
-    const u = new URL(req.url, 'http://x');
+    // with HTTPS on, a phone may not log in over unencrypted ws:// (the PIN would cross the Wi-Fi in the clear)
+    if (tls && s === httpServer && !isLoopback(req.socket.remoteAddress)) return socket.destroy();
+    let u; try { u = new URL(req.url, 'http://x'); } catch { return socket.destroy(); }
     if (u.pathname !== '/ws') return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, req, u));
   }));
@@ -228,8 +255,9 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
       return;
     }
     fails.delete(ip);
-    const c = { ws, role, ip };
+    const c = { ws, role, ip, alive: true };
     clients.add(c);
+    ws.on('pong', () => { c.alive = true; });
     send(ws, { t: 'hello', host: os.hostname(), role });
     send(ws, layoutMsg());
     ensureLoop();
@@ -247,6 +275,17 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     ws.on('error', () => clients.delete(c));
   }
 
+  // A phone that sleeps or drops off the Wi-Fi often never closes its socket: ping every 30 s and drop
+  // the ones that don't answer, so the phone count is right and stats stop when nobody is watching.
+  const beat = setInterval(() => {
+    for (const c of clients) {
+      if (!c.alive) { clients.delete(c); try { c.ws.terminate(); } catch {} continue; }
+      c.alive = false;
+      try { c.ws.ping(); } catch {}
+    }
+  }, 30000);
+  beat.unref();
+
   return {
     info,
     listen: (port) => new Promise((resolve, reject) => {
@@ -255,12 +294,13 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     }),
     close: () => new Promise((resolve) => {
       unhook();
+      clearInterval(beat);
       clearTimeout(timer);
       clients.forEach((c) => c.ws.terminate());
       clients.clear();
       inner.forEach((s) => s.closeAllConnections && s.closeAllConnections());
       server.close(() => resolve());
-      if (server !== httpServer) server.closeAllConnections && server.closeAllConnections();
+      socks.forEach((s) => s.destroy());
     }),
   };
 }

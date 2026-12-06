@@ -330,13 +330,26 @@ function fitFrame() {
   frame.style.margin = `${(fh * (k - 1)) / 2}px ${(fw * (k - 1)) / 2}px`;
 }
 
-/* each accent is a tonal pair of ONE hue: [main, lighter/softer tone] */
+/* each accent is a tonal pair of ONE hue: [main, lighter/softer tone], one pair for dark screens and one for light */
 const ACCENTS = [
-  { n: 'Ocean', dark: ['#6ea8fe', '#a8cbff'], light: ['#2563eb', '#6a9bf5'] },
-  { n: 'Terracotta', dark: ['#d97757', '#f0a487'], light: ['#c2512d', '#e0845e'] },
-  { n: 'Forest', dark: ['#5fbf8a', '#9ddcb9'], light: ['#1f8a55', '#5fb78a'] },
-  { n: 'Violet', dark: ['#a78bfa', '#cbb9fd'], light: ['#6d4aff', '#a28bff'] },
-  { n: 'Stone', dark: ['#d6d2c6', '#9a968b'], light: ['#3b3833', '#8a857a'] },
+  { n: 'San Diego', dark: ['#6ea8fe', '#a8cbff'], light: ['#2563eb', '#6a9bf5'] },
+  { n: 'Santa Barbara', dark: ['#d97757', '#f0a487'], light: ['#c2512d', '#e0845e'] },
+  { n: 'Sonoma', dark: ['#5fbf8a', '#9ddcb9'], light: ['#1f8a55', '#5fb78a'] },
+  { n: 'Los Angeles', dark: ['#a78bfa', '#cbb9fd'], light: ['#6d4aff', '#a28bff'] },
+  { n: 'Carmel', dark: ['#d6d2c6', '#9a968b'], light: ['#3b3833', '#8a857a'] },
+  { n: 'Palm Springs', dark: ['#f472b6', '#f9b4d6'], light: ['#d02670', '#e86aa6'] },
+  { n: 'Laguna Beach', dark: ['#2dd4bf', '#93e9dd'], light: ['#0d8a7c', '#3fb0a2'] },
+  { n: 'Santa Monica', dark: ['#e9b44c', '#f3d28e'], light: ['#a86b12', '#cf9a3c'] },
+];
+/* screen colours: Dark and Light, plus variations on each (base decides light or dark text, borders and accents) */
+const MODES = [
+  { n: 'Dark', base: 'dark', bg: '#1c1b1a', card: '#2a2927', text: '#f1efe8' },
+  { n: 'Light', base: 'light', bg: '#f5f3ec', card: '#ffffff', text: '#211f1c' },
+  { n: 'Santa Cruz', hint: 'Midnight ocean (dark)', base: 'dark', bg: '#101722', card: '#19232f', text: '#e6edf5' },
+  { n: 'Napa', hint: 'Wine cellar (dark)', base: 'dark', bg: '#1b1416', card: '#291e21', text: '#f4e8ea' },
+  { n: 'Big Bear', hint: 'Pine forest at night (dark)', base: 'dark', bg: '#121a16', card: '#1b2620', text: '#e7f0ea' },
+  { n: 'Malibu', hint: 'Warm sand (light)', base: 'light', bg: '#f6efe3', card: '#fffaf1', text: '#2b2118' },
+  { n: 'San Francisco', hint: 'Morning fog (light)', base: 'light', bg: '#edf0f3', card: '#ffffff', text: '#1c232b' },
 ];
 function applyMode() {
   const th = S && S.layout.theme; if (!th) return;
@@ -641,14 +654,11 @@ function portRow(st) {
 function renderSettings() {
   const P = $('#settings'); P.innerHTML = '';
   const st = S.settings, th = S.layout.theme;
-  const MODES = {
-    dark: { bg: '#1c1b1a', card: '#2a2927', text: '#f1efe8' },
-    light: { bg: '#f5f3ec', card: '#ffffff', text: '#211f1c' },
-  };
   const cur = ACCENTS.findIndex((a) => a.dark[0] === th.cpu || a.light[0] === th.cpu);
+  const curMode = MODES.find((m) => m.bg === th.bg && m.card === th.card && m.text === th.text);
   const setMode = (m) => {
-    Object.assign(th, MODES[m], { mode: m });
-    const ac = ACCENTS[cur < 0 ? 0 : cur][m]; th.cpu = ac[0]; th.gpu = ac[1];
+    Object.assign(th, { bg: m.bg, card: m.card, text: m.text, mode: m.base });
+    const ac = ACCENTS[cur < 0 ? 0 : cur][m.base]; th.cpu = ac[0]; th.gpu = ac[1];
     applyMode(); scheduleSave(); renderCanvas(); renderSettings();
   };
   const setAccent = (a) => { const c = a[th.mode === 'light' ? 'light' : 'dark']; th.cpu = c[0]; th.gpu = c[1]; applyMode(); scheduleSave(); renderCanvas(); renderSettings(); };
@@ -664,16 +674,18 @@ function renderSettings() {
     el('div', { class: 'sec' }, el('h3', {}, 'Connection'),
       portRow(st),
       el('div', { class: 'help' }, 'Type a port (or press the dice for a random one), then Apply. The server restarts and the app reopens here; re-add the phone shortcut afterwards.'),
-      check('Use HTTPS for the phone connection', !!st.https, (v) => { setSaved('Restarting\u2026'); saveSettings({ https: v }, true); setTimeout(() => setSaved('Saved \u2713'), 1200); }),
-      el('div', { class: 'help' }, 'Encrypts what travels over your Wi-Fi between phone and PC. Sinus makes its own certificate, so your phone will show a one-time "not private / not secure" warning: choose Advanced, then continue to the address. Re-scan the QR code on the Connect tab afterwards. Off by default; plain http works fine on a home network you trust.'),
+      el('div', { class: 'help' + (S.info && !S.info.https ? ' warn' : '') }, S.info && !S.info.https
+        ? 'HTTPS could not start on this PC, so phones are using plain http for now. Restart Sinus to try again.'
+        : 'Phones always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Sinus makes its own certificate, so the first time, your phone shows a "not private / not secure" warning: choose Advanced (on iPhone: Show Details), then continue to the address.'),
       row('LibreHardwareMonitor URL (fallback)', textIn(st.lhmUrl, (v) => saveSettings({ lhmUrl: v }), 'http://localhost:8085/data.json')),
       el('div', { class: 'help' }, 'Only used if the built-in sensor helper is not running. You can ignore this.'),
     ),
     el('div', { class: 'sec', id: 'helper-sec' }, el('h3', {}, 'Hardware Sensors (Built-In)')),
     el('div', { class: 'sec' }, el('h3', {}, 'Appearance'),
       el('div', { class: 'help' }, 'Applies to the phone screen and this editor.'),
-      el('div', { class: 'modes' }, ['dark', 'light'].map((m) => el('button', { class: 'mode ' + m + (th.mode === m ? ' on' : ''), onclick: () => setMode(m) }, el('span', { class: 'sw' }), m === 'dark' ? 'Dark' : 'Light'))),
-      el('div', { class: 'help', style: 'margin-top:12px' }, 'Accent colours (CPU / GPU)'),
+      el('div', { class: 'modes' }, MODES.map((m) => el('button', { class: 'mode' + (m === curMode ? ' on' : ''), title: m.hint || m.n, onclick: () => setMode(m) },
+        el('span', { class: 'sw', style: `background:linear-gradient(135deg, ${m.bg} 50%, ${m.card} 50%)` }), m.n))),
+      el('div', { class: 'help', style: 'margin-top:12px' }, 'Accent colours (CPU / GPU)' + (cur >= 0 ? ': ' + ACCENTS[cur].n : '')),
       el('div', { class: 'accents' }, ACCENTS.map((a) => { const c = a[th.mode === 'light' ? 'light' : 'dark']; return el('button', { class: 'acc' + (c[0] === th.cpu ? ' on' : ''), title: a.n, onclick: () => setAccent(a) }, el('i', { style: `background:${c[0]}` }), el('i', { style: `background:${c[1]}` })); }))),
     el('div', { class: 'sec', id: 'updates-sec' }, el('h3', {}, 'Updates')),
     el('div', { class: 'sec', id: 'help-sec' }, el('h3', {}, 'Help'),
@@ -763,6 +775,7 @@ async function renderHelper() {
     el('div', { class: 'help' }, 'Reads CPU temperature, power, fans and more without needing the LibreHardwareMonitor app. Installing asks for administrator approval once (it registers an on-demand task that Sinus starts and stops with itself). Sinus itself stays non-admin.'),
     h.running && h.pawnio === false ? el('div', { class: 'help warn' }, 'The PawnIO driver is not installed, so CPU temperature and some sensors are unavailable. It is optional. Press Install PawnIO below to add it (one admin prompt; it comes from the official PawnIO source through winget). Some anti-cheat systems dislike it, see DISCLAIMER.md.') : '',
     h.running && h.bundledVersion && h.version && h.bundledVersion !== h.version ? el('div', { class: 'help warn' }, `A newer helper (v${h.bundledVersion}) is bundled with Sinus. Press "Repair / update" below (one admin prompt) to use it. The FPS widget needs it.`) : '',
+    h.installed && h.insecure ? el('div', { class: 'help warn' }, 'Security update needed: the helper is installed in a folder that other programs on this PC can change, and Windows starts it with administrator rights. Press "Repair / update" below (one admin prompt) to move it to Program Files, where only administrators can change it.') : '',
     !h.bundled ? el('div', { class: 'help warn' }, 'SinusSensors.exe is missing. Run helper\\build-helper.bat once (needs the free .NET 10 SDK), then reopen Sinus. See README.') : '',
     el('div', { class: 'btns' },
       h.bundled ? el('button', { class: 'btn sm', onclick: () => act('install', h.installed ? 'Repairing' : 'Installing') }, h.installed ? 'Repair / update' : 'Install helper') : '',
@@ -904,4 +917,16 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   connectWs();
   if (startTab === 'settings') document.querySelector('#tabs button[data-tab=settings]').click();
   if (!S.settings.tourSeen) setTimeout(runTour, 900);
+  else offerHelperRepair();
 })();
+
+/* Older versions installed the sensor helper where any program could swap it; offer the one-click fix at start-up. */
+async function offerHelperRepair() {
+  let h; try { h = await api('GET', '/api/helper'); } catch { return; }
+  if (!h || !h.installed || !h.insecure || !h.bundled) return;
+  if (!(await askConfirm('Security update for the sensor helper', 'The sensor helper is installed in a folder that other programs on this PC can change, and Windows starts it with administrator rights. Move it to Program Files now, where only administrators can change it? Windows asks for administrator approval once.'))) return;
+  setSaved('Updating the sensor helper…');
+  const r = await api('POST', '/api/helper', { action: 'install' }).catch(() => ({ ok: false }));
+  setSaved(r.ok ? 'Sensor helper updated ✓' : 'Helper update failed: see Settings');
+  renderHelper();
+}

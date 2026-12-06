@@ -36,5 +36,23 @@ const payload = { app: 'SinusSensors', version: '1.1.1', admin: true, pawnio: tr
   await lhm.poll(); // helper gone, no fallback url
   assert.strictEqual(lhm.ok, false);
   assert.strictEqual(lhm.helper, null);
+
+  // the elevated helper lives where only administrators can change it, and its scripts are valid PowerShell
+  const { _test } = require('../src/helper');
+  const pf = String(process.env.ProgramFiles || 'C:\\Program Files').toLowerCase();
+  assert.ok(_test.installDir().toLowerCase().startsWith(pf), 'helper installs under Program Files');
+  if (process.platform === 'win32') {
+    const scripts = {
+      install: _test.installScript({ src: "C:\\a b\\it's.exe", dir: _test.installDir(), user: 'PC\\me', notices: 'C:\\n' }),
+      remove: _test.removeScript(_test.installDir()),
+    };
+    for (const [name, s] of Object.entries(scripts)) {
+      assert.ok(s.includes("'C:\\a b\\it''s.exe'") || name !== 'install', 'paths are quoted for PowerShell');
+      const enc = Buffer.from(s, 'utf16le').toString('base64');
+      const parse = `$t=$null; $e=$null; [void][System.Management.Automation.Language.Parser]::ParseInput([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${enc}')), [ref]$t, [ref]$e); $e.Count`;
+      const r = require('child_process').spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', parse], { encoding: 'utf8', windowsHide: true });
+      assert.strictEqual(r.stdout.trim(), '0', `${name} script has PowerShell syntax errors: ${r.stdout}${r.stderr}`);
+    }
+  }
   console.log('HELPER TESTS PASSED');
 })().catch((e) => { console.error(e); process.exit(1); });

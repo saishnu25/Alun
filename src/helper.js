@@ -2,7 +2,11 @@
 /* Controls the built-in sensor helper (SinusSensors.exe, built on LibreHardwareMonitorLib, MPL-2.0).
    Reading CPU temperatures etc. needs administrator rights, so the helper is installed ONCE as a
    Windows scheduled task that runs "with highest privileges" (on demand). Approving that one UAC prompt
-   is the only time admin is needed; afterwards Sinus itself stays a normal, non-admin app. */
+   is the only time admin is needed; afterwards Sinus itself stays a normal, non-admin app.
+
+   Security: the task starts the helper as administrator without asking, so the helper must live where only
+   administrators can change it (Program Files). Older versions put it in %LOCALAPPDATA%, where any program
+   running as the user could have swapped the file; status() reports such installs so the user can repair them. */
 
 const fs = require('fs');
 const os = require('os');
@@ -14,7 +18,7 @@ const EXE = 'SinusSensors.exe';
 const LEGACY_TASK = 'ZeroSensors'; // the app was called Zero before it was called Sinus
 
 const isWin = process.platform === 'win32';
-const installDir = () => path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Sinus', 'sensors');
+const installDir = () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Sinus', 'Sensors');
 
 function bundledExe() {
   const c = [
@@ -36,17 +40,23 @@ const run = (file, args, opts = {}) => new Promise((resolve) => {
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`; // PowerShell single-quote escape
 
-const INSTALL_PS = `
-param([string]$Src, [string]$Dir, [string]$User, [string]$Notices)
-$ErrorActionPreference = 'Stop'
+// Old helper locations, writable by the user: cleaned up on install and remove.
+const CLEAN_OLD_PS = `
 Stop-ScheduledTask -TaskName '${LEGACY_TASK}' -ErrorAction SilentlyContinue
 Unregister-ScheduledTask -TaskName '${LEGACY_TASK}' -Confirm:$false -ErrorAction SilentlyContinue
 Get-Process -Name '${LEGACY_TASK}' -ErrorAction SilentlyContinue | Stop-Process -Force
-$legacyDir = Join-Path $env:LOCALAPPDATA 'Zero\\sensors'
-if (Test-Path -LiteralPath $legacyDir) { Remove-Item -Recurse -Force -LiteralPath $legacyDir -ErrorAction SilentlyContinue }
 Stop-ScheduledTask -TaskName '${TASK}' -ErrorAction SilentlyContinue
 Get-Process -Name 'SinusSensors' -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 400
+foreach ($old in @((Join-Path $env:LOCALAPPDATA 'Zero\\sensors'), (Join-Path $env:LOCALAPPDATA 'Sinus\\sensors'))) {
+  if (Test-Path -LiteralPath $old) { Remove-Item -Recurse -Force -LiteralPath $old -ErrorAction SilentlyContinue }
+}
+`;
+
+const installScript = ({ src, dir, user, notices }) => `
+$ErrorActionPreference = 'Stop'
+$Src = ${q(src)}; $Dir = ${q(dir)}; $User = ${q(user)}; $Notices = ${q(notices)}
+${CLEAN_OLD_PS}
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
 Copy-Item -Force -LiteralPath $Src -Destination (Join-Path $Dir '${EXE}')
 if ($Notices -and (Test-Path -LiteralPath $Notices)) { Copy-Item -Force -Recurse -Path (Join-Path $Notices '*') -Destination $Dir -ErrorAction SilentlyContinue }
@@ -57,19 +67,14 @@ Register-ScheduledTask -TaskName '${TASK}' -Action $action -Principal $principal
 Start-ScheduledTask -TaskName '${TASK}'
 `;
 
-const REMOVE_PS = `
-param([string]$Dir)
+const removeScript = (dir) => `
 $ErrorActionPreference = 'SilentlyContinue'
-Stop-ScheduledTask -TaskName '${LEGACY_TASK}' -ErrorAction SilentlyContinue
-Unregister-ScheduledTask -TaskName '${LEGACY_TASK}' -Confirm:$false -ErrorAction SilentlyContinue
-Get-Process -Name '${LEGACY_TASK}' -ErrorAction SilentlyContinue | Stop-Process -Force
-$legacyDir = Join-Path $env:LOCALAPPDATA 'Zero\\sensors'
-if (Test-Path -LiteralPath $legacyDir) { Remove-Item -Recurse -Force -LiteralPath $legacyDir -ErrorAction SilentlyContinue }
-Stop-ScheduledTask -TaskName '${TASK}'
+$Dir = ${q(dir)}
+${CLEAN_OLD_PS}
 Unregister-ScheduledTask -TaskName '${TASK}' -Confirm:$false
-Get-Process -Name 'SinusSensors' | Stop-Process -Force
-Start-Sleep -Milliseconds 400
-if ($Dir -and (Test-Path -LiteralPath $Dir)) { Remove-Item -Recurse -Force -LiteralPath $Dir }
+if (Test-Path -LiteralPath $Dir) { Remove-Item -Recurse -Force -LiteralPath $Dir }
+$parent = Split-Path -Parent $Dir
+if ((Test-Path -LiteralPath $parent) -and -not (Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -Force -LiteralPath $parent }
 `;
 
 const PAWNIO_PS = `
@@ -80,16 +85,23 @@ if (-not $w) { Write-Error 'winget not found'; exit 3 }
 exit $LASTEXITCODE
 `;
 
-/** Runs a PowerShell script elevated (one UAC prompt) and waits for it. */
-async function elevated(script, argsObj) {
-  const f = path.join(os.tmpdir(), `sinus-helper-${process.pid}-${Date.now()}.ps1`);
-  fs.writeFileSync(f, script, 'utf8');
-  const argList = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f];
-  for (const [k, v] of Object.entries(argsObj)) argList.push('-' + k, v);
+/**
+ * Runs a PowerShell script elevated (one UAC prompt) and waits for it. The script travels inside the command
+ * line (-EncodedCommand), not as a temp file another program could swap before the elevated run reads it.
+ */
+async function elevated(script) {
+  const enc = Buffer.from(script, 'utf16le').toString('base64');
+  const argList = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc];
   const cmd = `try { $p = Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @(${argList.map(q).join(',')}); exit $p.ExitCode } catch { Write-Error $_.Exception.Message; exit 1223 }`;
-  const r = await run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd], { timeout: 120000 });
-  try { fs.unlinkSync(f); } catch {}
-  return r;
+  return run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd], { timeout: 120000 });
+}
+
+/** The program a scheduled task starts, or null if there is no such task. */
+async function taskExe(name) {
+  const r = await run('schtasks.exe', ['/Query', '/TN', name, '/XML']);
+  if (r.code !== 0) return null;
+  const m = /<Command>([^<]*)<\/Command>/i.exec(r.out);
+  return m ? m[1].replace(/&amp;/g, '&').replace(/^"|"$/g, '').trim() : '';
 }
 
 class Helper {
@@ -98,14 +110,18 @@ class Helper {
 
   async status() {
     if (!isWin) return { supported: false };
-    let task = await run('schtasks.exe', ['/Query', '/TN', TASK]);
-    if (task.code !== 0) task = await run('schtasks.exe', ['/Query', '/TN', LEGACY_TASK]); // pre-rename install: still works until updated
+    let exe = await taskExe(TASK);
+    if (exe === null) exe = await taskExe(LEGACY_TASK); // pre-rename install: still works until updated
+    const installed = exe !== null;
+    const safeDir = installDir().toLowerCase() + path.sep;
     const h = this.lhm.helper;
     return {
       supported: true,
       bundled: !!bundledExe(),
       bundledVersion: bundledVersion(),
-      installed: task.code === 0,
+      installed,
+      // installed somewhere a normal program could change: needs "Repair / update"
+      insecure: installed && !String(exe).toLowerCase().startsWith(safeDir),
       running: !!h,
       admin: h ? h.admin : null,
       pawnio: h ? h.pawnio : null,
@@ -118,7 +134,7 @@ class Helper {
     const src = bundledExe();
     if (!src) throw new Error('SinusSensors.exe has not been built yet. Run helper\\build-helper.bat first (see README).');
     const user = `${process.env.USERDOMAIN || ''}\\${process.env.USERNAME || os.userInfo().username}`.replace(/^\\/, '');
-    const r = await elevated(INSTALL_PS, { Src: src, Dir: installDir(), User: user, Notices: path.dirname(src) });
+    const r = await elevated(installScript({ src, dir: installDir(), user, notices: path.dirname(src) }));
     if (r.code === 1223) throw new Error('Cancelled: administrator approval is needed once to read hardware sensors.');
     if (r.code !== 0) throw new Error((r.err || r.out || 'install failed').trim().slice(0, 300));
     return true;
@@ -127,7 +143,7 @@ class Helper {
   /** Installs the optional PawnIO driver through winget (official source), one UAC prompt. */
   async installPawnIO() {
     if (!isWin) throw new Error('Windows only');
-    const r = await elevated(PAWNIO_PS, {});
+    const r = await elevated(PAWNIO_PS);
     if (r.code === 1223) throw new Error('Cancelled.');
     if (r.code === 3) throw new Error('Windows Package Manager (winget) was not found. Install PawnIO from https://pawnio.eu instead.');
     // winget: 0 = installed, 0x8A15002B = already installed / no applicable update
@@ -138,7 +154,7 @@ class Helper {
 
   async remove() {
     if (!isWin) throw new Error('Windows only');
-    const r = await elevated(REMOVE_PS, { Dir: installDir() });
+    const r = await elevated(removeScript(installDir()));
     if (r.code === 1223) throw new Error('Cancelled.');
     return true;
   }
@@ -154,4 +170,4 @@ class Helper {
   }
 }
 
-module.exports = { Helper };
+module.exports = { Helper, _test: { installScript, removeScript, installDir } };
