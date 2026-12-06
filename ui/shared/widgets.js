@@ -170,7 +170,7 @@ function fpsWidget(w) {
         // each value on its own line: 1% low, frame time, then the game
         s1.innerHTML = f.low1 ? `1% low <b>${Math.round(f.low1)}</b>` : '';
         s2.innerHTML = f.ms ? `<b>${Number(f.ms).toFixed(1)}</b> ms` : '';
-        s3.innerHTML = f.process ? `Current: <b>${esc(f.process.charAt(0).toUpperCase() + f.process.slice(1))}</b>` : '';
+        s3.innerHTML = f.process ? `<b>${esc(f.process.charAt(0).toUpperCase() + f.process.slice(1))}</b>` : '';
       } else {
         v.textContent = dash;
         s2.textContent = ''; s3.textContent = '';
