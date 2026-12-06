@@ -103,6 +103,23 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     return pk && Object.prototype.hasOwnProperty.call(pk, name) ? pk[name] : null;
   }
 
+  /* The Home Screen icon. A phone downloads it in a separate step that does NOT inherit the "continue anyway" you gave
+     Sinus's self-made certificate, so with HTTPS the download fails and the shortcut gets no logo. The icons are tiny, so
+     they are written straight into the page and the manifest as data: addresses, and nothing has to be downloaded. */
+  const deviceIndex = path.join(uiDir, 'device', 'index.html'), deviceManifest = path.join(uiDir, 'device', 'manifest.webmanifest');
+  const iconUris = {};
+  function iconUri(name) {
+    if (!(name in iconUris)) {
+      try { iconUris[name] = 'data:image/png;base64,' + fs.readFileSync(path.join(uiDir, 'device', name)).toString('base64'); } catch { iconUris[name] = null; }
+    }
+    return iconUris[name];
+  }
+  function inlineHomeScreenIcons(buf) {
+    let s = buf.toString('utf8');
+    for (const name of ['icon-180.png', 'icon-512.png']) { const u = iconUri(name); if (u) s = s.split(`"${name}"`).join(`"${u}"`); }
+    return Buffer.from(s, 'utf8');
+  }
+
   function serveStatic(req, res, pathname) {
     const ic = /^\/icons\/(lucide|brands)\/([\w.-]+)\.svg$/.exec(pathname);
     if (ic) {
@@ -119,6 +136,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     if (!file) { res.writeHead(403); return res.end(); }
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404); return res.end('Not found'); }
+      if (file === deviceIndex || file === deviceManifest) data = inlineHomeScreenIcons(data);
       const ext = path.extname(file).toLowerCase();
       res.writeHead(200, {
         'Content-Type': MIME[ext] || 'application/octet-stream',

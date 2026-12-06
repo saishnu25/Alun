@@ -141,6 +141,13 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   assert.strictEqual(home.status, 200, 'plain http still works for this PC');
   assert.ok(home.headers.get('content-security-policy').includes("script-src 'self'"), 'strict CSP is sent');
   assert.strictEqual(home.headers.get('x-content-type-options'), 'nosniff');
+  // Home Screen icon: embedded in the page and manifest, because a phone can't download it separately from a self-signed HTTPS site
+  const iconFile = (n) => fs.readFileSync(path.join(__dirname, '..', 'ui', 'device', n));
+  const touch = /rel="apple-touch-icon" href="data:image\/png;base64,([^"]+)"/.exec(await home.text());
+  assert.ok(touch && Buffer.from(touch[1], 'base64').equals(iconFile('icon-180.png')), 'apple-touch-icon is embedded and is the real icon');
+  const man = await (await fetch(base + '/manifest.webmanifest')).json();
+  assert.ok(man.icons.length === 2 && man.icons.every((i) => i.src.startsWith('data:image/png;base64,')), 'manifest icons are embedded');
+  assert.ok(Buffer.from(man.icons[1].src.split(',')[1], 'base64').equals(iconFile('icon-512.png')), 'embedded 512 icon is the real icon');
   const wss = await new Promise((res, rej) => { const w = new WebSocket(`wss://127.0.0.1:${port}/ws?pin=${np.pin}`, { rejectUnauthorized: false }); w.on('message', (d) => { if (JSON.parse(d).t === 'hello') res(w); }); w.on('error', rej); });
   wss.close();
 

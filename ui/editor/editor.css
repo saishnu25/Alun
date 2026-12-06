@@ -1,5 +1,13 @@
-:root { --e-bg: #171615; --e-panel: #1f1e1d; --e-panel2: #2a2927; --e-line: #393835; --e-text: #f1efe8; --e-muted: #a19e94; --e-accent: #6ea8fe; --e-accent-fg: #1a1917; --e-danger: #ef5b5b; --e-ok: #5fbf8a; --e-radius: 12px; --e-shadow: 0 8px 30px rgba(0,0,0,.35); }
-:root[data-mode=light] { --e-bg: #f5f3ec; --e-panel: #fdfcf8; --e-panel2: #ece9df; --e-line: #dcd8ca; --e-text: #211f1c; --e-muted: #77736a; --e-ok: #1f8a55; --e-shadow: 0 8px 30px rgba(60,50,30,.12); }
+/* The editor's colours come from the theme picked in Settings > Appearance: JS sets --t-bg / --t-card / --t-text on <html>,
+   and everything else is mixed from those three (the defaults below are the plain Dark look). */
+:root { --t-bg: #1c1b1a; --t-card: #2a2927; --t-text: #f1efe8;
+  --e-bg: color-mix(in srgb, var(--t-bg) 80%, black); --e-panel: color-mix(in srgb, var(--t-bg) 78%, var(--t-card)); --e-panel2: var(--t-card);
+  --e-line: color-mix(in srgb, var(--t-text) 8%, var(--t-card)); --e-text: var(--t-text); --e-muted: color-mix(in srgb, var(--t-text) 62%, var(--t-bg));
+  --e-accent: #6ea8fe; --e-accent-fg: #1a1917; --e-danger: #ef5b5b; --e-ok: #5fbf8a; --e-radius: 12px; --e-shadow: 0 8px 30px rgba(0,0,0,.35); }
+:root[data-mode=light] { --t-bg: #f5f3ec; --t-card: #ffffff; --t-text: #211f1c;
+  --e-bg: var(--t-bg); --e-panel: color-mix(in srgb, var(--t-card) 75%, var(--t-bg)); --e-panel2: color-mix(in srgb, var(--t-bg) 96%, var(--t-text));
+  --e-line: color-mix(in srgb, var(--t-bg) 88%, var(--t-text)); --e-muted: color-mix(in srgb, var(--t-text) 60%, var(--t-bg));
+  --e-ok: #1f8a55; --e-shadow: 0 8px 30px rgba(60,50,30,.12); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--e-bg); color: var(--e-text); font: 13px/1.35 "Segoe UI", -apple-system, system-ui, sans-serif; overflow: hidden; }
 #root { height: 100%; display: flex; flex-direction: column; }

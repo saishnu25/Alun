@@ -89,9 +89,15 @@ class Actions {
     return this._send('K ' + codes.map(([vk, ext]) => `${vk}:${ext}`).join(','));
   }
 
+  /**
+   * Start a program and let it go. `hidden`: a console program (cmd.exe, a shell command) that must not flash a window.
+   * On Windows a *detached* console program always shows a window, even with windowsHide, so hidden ones are started
+   * as plain children instead; what cmd.exe itself starts (an app, shutdown...) is not tied to Sinus either way.
+   */
   _detached(cmd, args, opts = {}) {
+    const { hidden, ...rest } = opts;
     return new Promise((resolve, reject) => {
-      const c = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true, ...opts });
+      const c = spawn(cmd, args, { detached: !(IS_WIN && hidden), stdio: 'ignore', windowsHide: true, ...rest });
       c.once('error', reject);
       c.once('spawn', () => { c.unref(); resolve(); });
     });
@@ -101,7 +107,7 @@ class Actions {
   _start(target) {
     if (!IS_WIN) return this._open(target);
     const t = String(target).replace(/["\r\n]/g, '');
-    return this._detached('cmd.exe', ['/d', '/s', '/c', `start "" "${t}"`], { windowsVerbatimArguments: true });
+    return this._detached('cmd.exe', ['/d', '/s', '/c', `start "" "${t}"`], { windowsVerbatimArguments: true, hidden: true });
   }
 
   _open(target) {
@@ -125,7 +131,7 @@ class Actions {
         return a.args && a.args.length ? this._detached(a.target, a.args, { windowsHide: false }) : this._start(a.target);
       case 'command':
         if (!a.cmd) throw new Error('no command set');
-        return this._detached(a.cmd, [], { shell: true });
+        return this._detached(a.cmd, [], { shell: true, hidden: true });
       case 'lock':
         if (!IS_WIN) throw new Error('Lock is only supported on Windows');
         return this._detached('rundll32.exe', ['user32.dll,LockWorkStation']);

@@ -1,8 +1,8 @@
 'use strict';
 const { app, BrowserWindow, Tray, Menu, nativeImage, clipboard, shell, dialog, ipcMain } = require('electron');
 const path = require('path');
-const { spawn } = require('child_process');
 const { createApp } = require('./src/app');
+const quitGuard = require('./src/quitguard');
 
 let core = null, tray = null, win = null, quitting = false;
 const startHidden = process.argv.includes('--hidden');
@@ -154,16 +154,9 @@ if (!app.requestSingleInstanceLock()) {
     // Sinus owns everything it started: stop the server, key helper and sensor helper...
     try { if (core) core.close(); } catch {}
     if (tray) { try { tray.destroy(); } catch {} tray = null; }
-    if (process.platform === 'win32') {
-      const detached = (cmd, args) => { try { spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} };
-      // ...stop the sensor helper (no admin prompt needed)...
-      detached('schtasks.exe', ['/End', '/TN', 'SinusSensors']);
-      detached('schtasks.exe', ['/End', '/TN', 'ZeroSensors']); // pre-rename install
-      // ...and a separate watchdog that force-kills this whole process tree if anything is still alive
-      // a few seconds from now (covers a hung process, which could not kill itself).
-      const img = path.basename(process.execPath);
-      detached('cmd.exe', ['/c', `ping -n 5 127.0.0.1 >nul & taskkill /F /T /FI "PID eq ${process.pid}" /FI "IMAGENAME eq ${img}"`]);
-    }
+    // ...stop the sensor helper (no admin prompt needed) and, a few seconds later, force-kill this process tree if
+    // anything is still alive. Hidden, and skipped when an update installer is already running (see src/quitguard.js).
+    quitGuard.launch({ update: app.isPackaged && !!updateReady });
     setTimeout(() => app.exit(0), 400).unref();
   });
   app.on('will-quit', () => { try { if (core) core.close(); } catch {} });

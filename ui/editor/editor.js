@@ -355,6 +355,8 @@ function applyMode() {
   const th = S && S.layout.theme; if (!th) return;
   const root = document.documentElement;
   root.dataset.mode = th.mode || 'dark';
+  // the editor wears the same colours as the device screen (see the --t-* variables in editor.css)
+  root.style.setProperty('--t-bg', th.bg); root.style.setProperty('--t-card', th.card); root.style.setProperty('--t-text', th.text);
   root.style.setProperty('--e-accent', th.cpu);
   const hex = th.cpu.replace('#', ''), r = parseInt(hex.slice(0, 2), 16), g = parseInt(hex.slice(2, 4), 16), bl = parseInt(hex.slice(4, 6), 16);
   root.style.setProperty('--e-accent-fg', (0.299 * r + 0.587 * g + 0.114 * bl) > 150 ? '#1a1917' : '#ffffff');
@@ -788,6 +790,21 @@ async function renderHelper() {
 
 /* ---------- CONNECT tab ---------- */
 let connectSeq = 0;
+/* the four lines under Live status; redrawn on every stats message while the Connect tab is open */
+const statusDot = (ok) => el('span', { class: 'dot ' + (ok ? 'ok' : 'bad') });
+function liveStatusRows(stt) {
+  return [
+    el('div', {}, statusDot(stt.devices > 0), `${stt.devices || 0} device(s) connected`),
+    el('div', {}, statusDot(stt.lhm), stt.lhm ? (stt.source === 'helper' ? 'Built-in sensor helper running' : 'Using LibreHardwareMonitor app (fallback)') : 'No sensor source (install the helper in Settings for CPU temp and extra sensors)'),
+    el('div', {}, statusDot(!!stt.gpuSource), stt.gpuSource ? `GPU data from ${stt.gpuSource === 'lhm' ? 'hardware sensors' : 'nvidia-smi'}` : 'No GPU data yet'),
+    el('div', {}, statusDot(stt.cpuTemp), stt.cpuTemp ? 'CPU temperature available' : 'No CPU temperature (install the sensor helper and PawnIO driver, see Settings)'),
+  ];
+}
+function refreshLiveStatus() {
+  const box = $('#live-status');
+  if (box && lastStats) box.replaceChildren(...liveStatusRows(lastStats.status || {}));
+}
+
 async function renderConnect() {
   const seq = ++connectSeq;
   const P = $('#connect');
@@ -796,7 +813,6 @@ async function renderConnect() {
   if (seq !== connectSeq) return;
   S.info = info; P.innerHTML = '';
   const stt = lastStats ? lastStats.status : {};
-  const dot = (ok) => el('span', { class: 'dot ' + (ok ? 'ok' : 'bad') });
   P.append(
     el('h2', {}, 'Connect your device'),
     el('div', { class: 'help' }, 'Device and PC must be on the same Wi-Fi.'),
@@ -812,11 +828,7 @@ async function renderConnect() {
           el('button', { class: 'btn sm', onclick: () => navigator.clipboard && navigator.clipboard.writeText(S.info.urls[0] || '') }, 'Copy URL')),
         el('div', { class: 'help' }, 'Then add it to your Home Screen (iPhone: Share, Add to Home Screen. Android: menu, Install app or Add to Home screen) for a full-screen app. A new PIN signs out all devices.'))),
     el('div', { class: 'sec' }, el('h3', {}, 'Live status'),
-      el('div', { class: 'status-list' },
-        el('div', {}, dot(stt.devices > 0), `${stt.devices || 0} device(s) connected`),
-        el('div', {}, dot(stt.lhm), stt.lhm ? (stt.source === 'helper' ? 'Built-in sensor helper running' : 'Using LibreHardwareMonitor app (fallback)') : 'No sensor source (install the helper in Settings for CPU temp and extra sensors)'),
-        el('div', {}, dot(!!stt.gpuSource), stt.gpuSource ? `GPU data from ${stt.gpuSource === 'lhm' ? 'hardware sensors' : 'nvidia-smi'}` : 'No GPU data yet'),
-        el('div', {}, dot(stt.cpuTemp), stt.cpuTemp ? 'CPU temperature available' : 'No CPU temperature (install the sensor helper and PawnIO driver, see Settings)'))),
+      el('div', { class: 'status-list', id: 'live-status' }, ...liveStatusRows(stt))),
   );
 }
 
@@ -831,6 +843,7 @@ function connectWs() {
       $('#chip-devices').className = 'chip ' + (m.status.devices ? 'ok' : '');
       $('#chip-lhm').textContent = m.status.lhm ? 'Sensors on' : 'Sensors off';
       $('#chip-lhm').className = 'chip ' + (m.status.lhm ? 'ok' : 'bad');
+      if ($('#tab-connect').classList.contains('on')) refreshLiveStatus();
     } else if (m.t === 'layout' && S && m.active !== S.layout.activeProfile) { S.layout.activeProfile = m.active; renderLeft(); }
   };
   ws.onclose = () => setTimeout(connectWs, 1500);
