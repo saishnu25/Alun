@@ -131,8 +131,13 @@ class Lhm {
     this.fpsError = null;
   }
 
-  start() { this.stop(); const loop = async () => { await this.poll(); this.timer = setTimeout(loop, this.wantFps ? 600 : 2000); }; loop(); }
-  stop() { clearTimeout(this.timer); this.timer = null; }
+  start() {
+    this.stop();
+    const gen = this.gen;
+    const loop = async () => { await this.poll(); if (gen === this.gen) this.timer = setTimeout(loop, this.wantFps ? 600 : 2000); };
+    loop();
+  }
+  stop() { this.gen = (this.gen || 0) + 1; clearTimeout(this.timer); this.timer = null; }
 
   async poll() {
     // 1) built-in helper, 2) a running LibreHardwareMonitor web server

@@ -27,17 +27,20 @@ function connect() {
   clearTimeout(retry);
   if (!pin) return showLogin('');
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/ws?pin=${encodeURIComponent(pin)}`);
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
+  if (ws && ws.readyState <= 1) { const old = ws; ws = null; old.close(); }
+  const sock = new WebSocket(`${proto}://${location.host}/ws?pin=${encodeURIComponent(pin)}`);
+  ws = sock;
+  sock.onmessage = (e) => {
+    if (ws !== sock) return;
+    let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.t === 'stats') { lastStats = m; pushHistory(m); view && view.update(m); }
     else if (m.t === 'layout') onLayout(m);
     else if (m.t === 'hello') { setOnline(true); $('#host').textContent = m.host; $('#login').hidden = true; }
     else if (m.t === 'ack') { if (view) view.flash(m.id, m.ok); if (!m.ok) toast(m.err || 'Action failed'); }
     else if (m.t === 'auth_failed') { authFailed = true; store.set('pin', ''); pin = ''; showLogin(m.blocked ? 'Too many tries, wait a few minutes' : 'Wrong PIN'); }
   };
-  ws.onclose = () => { setOnline(false); if (!authFailed) retry = setTimeout(connect, 1500); };
-  ws.onerror = () => ws.close();
+  sock.onclose = () => { if (ws !== sock) return; setOnline(false); clearTimeout(retry); if (!authFailed) retry = setTimeout(connect, 1500); };
+  sock.onerror = () => sock.close();
 }
 
 function showLogin(err) { $('#login').hidden = false; $('#loginerr').textContent = err; }

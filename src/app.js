@@ -35,15 +35,17 @@ function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions,
     await listen();
   }
 
+  let revertTo = null; // set while going back to the last port that worked
   store.on('settings', async (now, before) => {
     if (srv && (now.port !== before.port || now.https !== before.https)) {
+      const reverting = revertTo !== null && now.port === revertTo;
+      if (reverting) revertTo = null;
       try { await restart(); } catch (e) {
-        if (now.port === before.port) { console.log('[server] could not restart:', e.message); }
-        else {
+        if (now.port !== before.port && !reverting) {
           console.log('[server] could not use port', now.port, '-', e.message);
-          store.updateSettings({ port: before.port });
-          try { await restart(); } catch {}
-        }
+          revertTo = before.port;
+          store.updateSettings({ port: before.port }); // emits again, which restarts on the old port
+        } else console.log('[server] could not restart:', e.message);
       }
     }
     if (onSettings) onSettings(now, before);

@@ -85,3 +85,6 @@
 .w.compact { padding: 4px 9px; border-radius: 12px; }
 
 .sub .ln { display: block; white-space: nowrap; }
+
+/* FPS: "1% low 144 · 16.7 ms" stays on one line; the text shrinks with the tile instead of wrapping */
+.w-fps .s1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: min(clamp(9px, 11cqmin, 13px), 8.4cqw); }

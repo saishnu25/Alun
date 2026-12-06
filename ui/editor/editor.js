@@ -501,7 +501,7 @@ function renderSensorProps(R, w, touch) {
     info.textContent = sensorCache && sensorCache.ok ? `${items.length} shown` : 'LibreHardwareMonitor is not reachable. Start it and enable Options → Remote Web Server.';
   };
   filter.oninput = fill;
-  list.onchange = () => { w.opts.sensorId = list.value; const sd = sensorCache.sensors.find((x) => x.id === list.value); if (sd && !w.opts.unit) { /* keep unit auto */ } touch(); };
+  list.onchange = () => { w.opts.sensorId = list.value; touch(); };
   R.append(row('Sensor'), filter, list, info,
     row('Decimals', numIn(w.opts.decimals || 0, 0, 3, (v) => { w.opts.decimals = v; touch(); })),
     row('Bar max', numIn(w.opts.max || 100, 1, 100000, (v) => { w.opts.max = v; touch(); })),
@@ -688,8 +688,8 @@ function renderSettings() {
     el('div', { class: 'sec' }, el('h3', {}, 'Backup'),
       el('div', { class: 'btns' },
         el('button', { class: 'btn', onclick: () => { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(S.layout, null, 2)], { type: 'application/json' })), download: 'sinus-layout.json' }); a.click(); } }, 'Export layout'),
-        el('label', { class: 'btn' }, 'Import layout', el('input', { type: 'file', accept: '.json', style: 'display:none', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { S.layout = await api('PUT', '/api/layout', JSON.parse(await f.text())); profileId = S.layout.activeProfile; selId = null; renderAll(); setSaved('Imported ✓'); } catch { setSaved('Import failed'); } } })),
-        el('button', { class: 'btn danger', onclick: async () => { if (!(await askConfirm('Reset layout', 'Replace ALL profiles, layouts and buttons with the defaults?'))) return; S.layout = await api('POST', '/api/reset-layout'); profileId = S.layout.activeProfile; selId = null; renderAll(); } }, 'Reset to defaults'))),
+        el('label', { class: 'btn' }, 'Import layout', el('input', { type: 'file', accept: '.json', style: 'display:none', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { const next = await api('PUT', '/api/layout', JSON.parse(await f.text())); if (!next || !next.profiles) throw new Error('bad'); S.layout = next; noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); setSaved('Imported ✓'); } catch { setSaved('Import failed'); } } })),
+        el('button', { class: 'btn danger', onclick: async () => { if (!(await askConfirm('Reset layout', 'Replace ALL profiles, layouts and buttons with the defaults?'))) return; S.layout = await api('POST', '/api/reset-layout'); noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); } }, 'Reset to defaults'))),
   );
   renderHelper();
   renderUpdates();
@@ -774,10 +774,14 @@ async function renderHelper() {
 }
 
 /* ---------- CONNECT tab ---------- */
+let connectSeq = 0;
 async function renderConnect() {
-  const P = $('#connect'); P.innerHTML = '';
-  S.info = (await api('GET', '/api/state')).info;
+  const seq = ++connectSeq;
+  const P = $('#connect');
+  const info = (await api('GET', '/api/state')).info;
   const qr = await api('GET', '/api/qr');
+  if (seq !== connectSeq) return;
+  S.info = info; P.innerHTML = '';
   const stt = lastStats ? lastStats.status : {};
   const dot = (ok) => el('span', { class: 'dot ' + (ok ? 'ok' : 'bad') });
   P.append(

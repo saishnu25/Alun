@@ -73,6 +73,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
   const pushLayout = () => clients.forEach((c) => send(c.ws, layoutMsg()));
   store.on('layout', pushLayout);
   store.on('settings', pushLayout);
+  const unhook = () => { store.off('layout', pushLayout); store.off('settings', pushLayout); };
 
   /* ---------------- static files ---------------- */
   function resolveStatic(p) {
@@ -253,6 +254,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
       server.listen(port, '0.0.0.0', () => { server.off('error', reject); resolve(); });
     }),
     close: () => new Promise((resolve) => {
+      unhook();
       clearTimeout(timer);
       clients.forEach((c) => c.ws.terminate());
       clients.clear();

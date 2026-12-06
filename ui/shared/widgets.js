@@ -167,7 +167,7 @@ function fpsWidget(w) {
       const f = s.fps, st = s.status || {};
       if (f) {
         v.textContent = String(Math.round(f.fps));
-        s1.innerHTML = f.low1 ? `1% low <b>${Math.round(f.low1)}</b>${f.ms ? ` · <b>${f.ms}</b> ms` : ''}` : '';
+        s1.innerHTML = f.low1 ? `1% low <b>${Math.round(f.low1)}</b>${f.ms ? ` · <b>${Number(f.ms).toFixed(1)}</b> ms` : ''}` : '';
         s2.textContent = f.process ? f.process.charAt(0).toUpperCase() + f.process.slice(1) : '';
       } else {
         v.textContent = dash;

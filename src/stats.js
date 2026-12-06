@@ -41,18 +41,19 @@ class Stats {
 
   startNet() {
     if (!si || this.netTimer) return;
+    const gen = this.netGen = (this.netGen || 0) + 1;
     const tick = async () => {
       try {
         if (!this.defaultIface) this.defaultIface = await si.networkInterfaceDefault();
         const r = await si.networkStats(this.defaultIface);
         if (r && r[0] && r[0].rx_sec != null) this.net = { up: r[0].tx_sec || 0, down: r[0].rx_sec || 0 };
       } catch {}
-      this.netTimer = setTimeout(tick, 2000);
+      if (gen === this.netGen) this.netTimer = setTimeout(tick, 2000);
     };
     this.netTimer = setTimeout(tick, 0);
   }
 
-  stopNet() { clearTimeout(this.netTimer); this.netTimer = null; }
+  stopNet() { this.netGen = (this.netGen || 0) + 1; clearTimeout(this.netTimer); this.netTimer = null; }
 
   cpuLoad() {
     const cur = os.cpus();

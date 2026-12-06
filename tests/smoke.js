@@ -144,6 +144,26 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   app.store.updateSettings({ https: false });
   await until(() => !app.info().https, 8000);
 
+  // restarts don't leak store listeners
+  const hooks = app.store.listenerCount('layout');
+  app.store.updateSettings({ https: true }); await until(() => app.info().https, 8000);
+  app.store.updateSettings({ https: false }); await until(() => !app.info().https, 8000);
+  assert.strictEqual(app.store.listenerCount('layout'), hooks, 'old servers must unhook from the store');
+
+  // a busy port is refused once and the server goes back to the old one
+  const blocker = http.createServer(); await new Promise((r) => blocker.listen(0, '0.0.0.0', r));
+  app.store.updateSettings({ port: blocker.address().port });
+  await until(() => app.store.settings.port === port && app.info().port === port, 8000);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.strictEqual(app.store.settings.port, port);
+  assert.strictEqual((await fetch(base + '/')).status, 200, 'still serving on the old port');
+  blocker.close();
+
+  // stopping the sensor poller while a poll is in flight really stops it
+  app.lhm.start(); app.lhm.stop();
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.strictEqual(app.lhm.timer, null, 'no poll loop after stop()');
+
   // persistence survives restart
   await app.close(); lhmSrv.close();
   const app2 = createApp({ dataDir: dir, actions: { run: async () => {}, close() {} } });
