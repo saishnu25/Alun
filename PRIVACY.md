@@ -5,7 +5,7 @@ accounts, no telemetry and no advertising.
 
 What stays on your own network and PC:
 - Your layouts and settings are stored in `%APPDATA%\Sinus\config` on your PC.
-- The hardware readings (CPU, GPU, RAM, temperatures, FPS and so on) go from your PC to the phones you connect,
+- The hardware readings (CPU, GPU, RAM, temperatures, FPS and so on) go from your PC to the devices you connect,
   over your local Wi-Fi, protected by the PIN. They are not sent anywhere else.
 
 The only internet connections Sinus makes:

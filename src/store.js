@@ -124,7 +124,7 @@ function normLayout(l) {
   return { version: 1, hib: 1, fine: 1, activeProfile: active, theme, profiles };
 }
 
-/** Layout with all actions removed: this is all the phone ever receives. */
+/** Layout with all actions removed: this is all the device ever receives. */
 function publicLayout(layout) {
   const copy = JSON.parse(JSON.stringify(layout));
   for (const p of copy.profiles) {

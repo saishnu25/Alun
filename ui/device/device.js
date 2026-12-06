@@ -81,7 +81,11 @@ function render() {
   if (view) view.destroy();
   view = renderLayout($('#stage'), set, {
     units,
-    press: (id) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'press', id })); else toast('Not connected'); },
+    // returns false when nothing could be sent, so the key shows red straight away instead of waiting for an answer
+    press: (id) => {
+      if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ t: 'press', id })); return true; }
+      toast('Not connected'); return false;
+    },
   });
   if (lastStats) view.update(lastStats);
 }
@@ -95,6 +99,7 @@ setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString([], 
 
 async function wake() { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (!ws || ws.readyState > 1) connect(); } });
+document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone Safari only shows :active (the pressed look) when a touch listener exists
 ['gesturestart', 'gesturechange'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault()));
 
 wake();

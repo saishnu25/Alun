@@ -101,8 +101,8 @@ function buildTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Sinus', click: showWindow },
     { type: 'separator' },
-    { label: 'Phone profile', submenu: profiles },
-    { label: 'Copy phone URL', click: () => clipboard.writeText(url()) },
+    { label: 'Device profile', submenu: profiles },
+    { label: 'Copy device URL', click: () => clipboard.writeText(url()) },
     { label: 'Start with Windows', type: 'checkbox', checked: store.settings.startWithWindows, click: (i) => store.updateSettings({ startWithWindows: i.checked }) },
     { type: 'separator' },
     ...(app.isPackaged ? [{ label: updateReady ? `Install update ${updateReady} and restart` : 'Check for updates', click: () => {

@@ -1,12 +1,12 @@
 # Sinus
 
-**Turn an old phone into a live side screen and button deck for your Windows PC.**
+**Turn an old phone, tablet or any smart device into a live side screen and button deck for your Windows PC.**
 
-Sinus shows your PC's CPU, GPU, RAM, network, disk, temperatures and in-game FPS on a phone or tablet next to your
+Sinus shows your PC's CPU, GPU, RAM, network, disk, temperatures and in-game FPS on a phone, tablet or other smart device next to your
 monitor, and doubles as a Stream Deck-style grid of buttons (media keys, app launchers, hotkeys, power controls).
 You design the whole screen yourself in a built-in drag-and-drop editor.
 
-> Works on any phone, tablet or browser on the same network, iPhone or Android. Built and tested with an old iPhone running Safari as a Home Screen app.
+> Works on any phone, tablet, smart display or browser on the same network, iPhone or Android. Built and tested with an old iPhone running Safari as a Home Screen app.
 
 ## Features
 
@@ -14,7 +14,8 @@ You design the whole screen yourself in a built-in drag-and-drop editor.
   any sensor your hardware exposes.
 - **FPS widget:** frame rate of the game you're in, with 1% low and frame time.
 - **Button deck:** pages of buttons that send hotkeys and media keys, open apps, websites or files, type text, or run
-  commands. Lock, sleep, hibernate, restart and shut down are included (with optional confirmation).
+  commands. Lock, sleep, hibernate, restart and shut down are included (with optional confirmation). On a touch
+  screen, swipe left or right to change page (a mouse can drag too). Each tap lights the button's outline in your accent colour straight away.
 - **Full layout editor:** drag to move, drag any corner to resize, a grid you can grow or shrink, landscape and portrait
   layouts, several profiles (for example Gaming and Work), undo and redo.
 - **Themes:** dark and light, with matching accent colours.
@@ -41,13 +42,13 @@ Start Sinus.bat
 
 The first run installs packages and builds the helper. After that you can use `Start Sinus (hidden).vbs` to start without a console window.
 
-## Connect your phone
+## Connect your device
 
 1. Open the **Connect** tab in Sinus: it shows a QR code, the address and a PIN.
-2. On the phone (same Wi-Fi) open the address in its browser (Safari on iPhone, Chrome on Android) and enter the PIN.
+2. On the device (same Wi-Fi) open the address in its browser (Safari on iPhone, Chrome on Android) and enter the PIN.
 3. Add it to your Home Screen for a full-screen app with no browser bars: on iPhone use Share, then **Add to Home Screen**; on Android use the browser menu, then **Install app** or **Add to Home screen**.
 
-If the phone can't connect, allow Sinus through Windows Firewall on **Private** networks, and make sure your router's
+If the device can't connect, allow Sinus through Windows Firewall on **Private** networks, and make sure your router's
 "client isolation" is off.
 
 ## Hardware sensors
@@ -78,9 +79,9 @@ fullscreen-exclusive games may not be counted. It reads nothing from the game it
 
 The first time you open Sinus it shows a short guided tour. Replay it any time with the **?** button at the top or Settings > Help > **Take the tour**.
 
-## HTTPS for the phone
+## HTTPS for the device
 
-Phones always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Sinus creates its own self-signed certificate (kept in your config folder), so the first time, the phone shows a "not private" warning that you accept once (Advanced, or Show Details on iPhone). It is not a publicly trusted certificate. An old `http://` address or Home Screen shortcut is sent on to the `https://` one. The Sinus window on the PC itself uses plain http on `127.0.0.1`, which never leaves the PC.
+Devices always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Sinus creates its own self-signed certificate (kept in your config folder), so the first time, the device shows a "not private" warning that you accept once (Advanced, or Show Details on iPhone). It is not a publicly trusted certificate. An old `http://` address or Home Screen shortcut is sent on to the `https://` one. The Sinus window on the PC itself uses plain http on `127.0.0.1`, which never leaves the PC.
 
 ## Updating
 
@@ -103,9 +104,9 @@ See [`.github/workflows/release.yml`](.github/workflows/release.yml). Installed 
 
 ## Security
 
-- The phone needs the PIN and only ever receives button IDs and labels, never the commands behind them.
+- The device needs the PIN and only ever receives button IDs and labels, never the commands behind them.
 - Commands and settings can only be edited from the Sinus window on the PC.
-- The phone connection is plain HTTP on your home network: **never expose the port to the internet.**
+- The device connection is plain HTTP on your home network: **never expose the port to the internet.**
 - Hotkeys can't be sent into windows running as administrator unless Sinus is too.
 
 Details and how to report a problem: [SECURITY.md](SECURITY.md).
@@ -113,7 +114,7 @@ Details and how to report a problem: [SECURITY.md](SECURITY.md).
 ## Troubleshooting
 
 - **Port busy:** change it in Settings (type a port or press the dice, then Apply).
-- **Phone address changed:** your PC got a new IP. Reserve it in your router, or re-add the Home Screen icon.
+- **Device address changed:** your PC got a new IP. Reserve it in your router, or re-add the Home Screen icon.
 - **Hibernate does nothing:** turn hibernation on once with `powercfg /h on` in an administrator Command Prompt.
 - **Headless mode (no window):** `npm run headless`.
 

@@ -7,8 +7,8 @@ const DAYS = 825;            // longest lifetime iOS accepts for a certificate y
 const RENEW_BEFORE_MS = 30 * 864e5;
 
 /**
- * A self-signed certificate for the phone-facing HTTPS port. It encrypts traffic on the Wi-Fi, but it is not
- * issued by a public authority, so a phone shows a one-time warning until the user accepts it.
+ * A self-signed certificate for the device-facing HTTPS port. It encrypts traffic on the Wi-Fi, but it is not
+ * issued by a public authority, so a device shows a one-time warning until the user accepts it.
  * Kept in the config folder and re-made only when it is about to expire or this PC's addresses change.
  */
 async function ensureCert(dir, ips) {

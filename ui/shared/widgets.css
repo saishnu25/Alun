@@ -54,22 +54,26 @@
 .emo { font-style: normal; }
 
 /* deck */
-.w-deck { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: transparent; border: 0; }
+/* no inner padding: the tabs sit on the column's top edge and the keys end exactly where the cards beside them end */
+.w-deck { display: flex; flex-direction: column; gap: 6px; padding: 0; background: transparent; border: 0; }
+/* centred when they fit; if there are too many they scroll (auto margins, unlike justify-content, never hide the first one) */
 .tabs { display: flex; gap: 6px; flex: none; overflow-x: auto; scrollbar-width: none; }
+.tabs button:first-child { margin-left: auto; } .tabs button:last-child { margin-right: auto; }
 .tabs button { flex: none; background: var(--card); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 5px 13px; font: inherit; font-weight: 600; font-size: 12px; }
 .tabs button.on { color: var(--text); background: var(--card2); border-color: color-mix(in srgb, var(--text) 25%, var(--card)); }
-.grid { flex: 1; min-height: 0; display: grid; gap: 6px; grid-auto-rows: auto; align-content: center; }
+.grid { flex: 1; min-height: 0; display: grid; gap: 6px; grid-auto-rows: auto; align-content: end; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .key { container-type: size; background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; min-height: 0;
-  height: min(calc((100cqw - 12px - (var(--dc, 4) - 1) * 6px) / var(--dc, 4) / 0.85), calc((100cqh - var(--tabh, 0px) - 12px - var(--dr, 2) * 6px) / var(--dr, 2)));
+  height: min(calc((100cqw - (var(--dc, 4) - 1) * 6px) / var(--dc, 4) / 0.85), calc((100cqh - var(--tabh, 0px) - var(--dr, 2) * 6px) / var(--dr, 2)));
   font: inherit; font-weight: 600; transition: transform .08s, background .15s, border-color .15s; position: relative; overflow: hidden; }
 .key > * { position: relative; z-index: 1; }
 .key .ic { font-size: clamp(16px, 38cqmin, 42px); line-height: 1; color: var(--tint, var(--text)); display: flex; }
 .key .lb { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: clamp(9px, 13cqmin, 13px); }
-.key:active { transform: scale(.94); background: var(--card2); }
+.key:active { transform: scale(.94); background: var(--card2); border-color: color-mix(in srgb, var(--cpu) 65%, var(--line)); transition: transform .06s, background .06s; }
 .key.tint::before { content: ""; position: absolute; inset: 0; background: var(--tint); opacity: .14; }
 .key.tint { border-color: color-mix(in srgb, var(--tint) 50%, var(--line)); }
-.key.ok { border-color: var(--ok); box-shadow: 0 0 14px -2px var(--ok); }
-.key.bad { border-color: var(--hot); box-shadow: 0 0 14px -2px var(--hot); }
+/* the outline appears at once (no colour fade-in) and follows the accent colour chosen in Settings */
+.key.ok { border-color: var(--cpu); box-shadow: 0 0 14px -2px var(--cpu); transition: transform .08s, background .15s; }
+.key.bad { border-color: var(--hot); box-shadow: 0 0 14px -2px var(--hot); transition: transform .08s, background .15s; }
 .key.armed { border-color: var(--hot); background: color-mix(in srgb, var(--hot) 16%, var(--card)); }
 .key.armed .lb { color: var(--hot); }
 
@@ -87,4 +91,5 @@
 .sub .ln { display: block; white-space: nowrap; }
 
 /* FPS: "1% low 144 · 16.7 ms" stays on one line; the text shrinks with the tile instead of wrapping */
-.w-fps .s1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: min(clamp(9px, 11cqmin, 13px), 8.4cqw); }
+.w-fps .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-fps .sub:empty { display: none; }

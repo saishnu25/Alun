@@ -1,4 +1,4 @@
-/* Shared widget renderer: used by the phone display AND the editor preview. */
+/* Shared widget renderer: used by the device display AND the editor preview. */
 
 export const TYPES = {
   cpu: { label: 'CPU', w: 3, h: 2 },
@@ -158,20 +158,22 @@ function tempsWidget(w, ctx) {
 }
 
 function fpsWidget(w) {
-  const el = root('fps', w, `<h3 class="ttl">${esc(w.opts.title || 'FPS')}</h3><div class="big v">${dash}</div><div class="sub s1"></div><div class="sub s2"></div>`);
+  const el = root('fps', w, `<h3 class="ttl">${esc(w.opts.title || 'FPS')}</h3><div class="big v">${dash}</div><div class="sub s1"></div><div class="sub s2"></div><div class="sub s3"></div>`);
   if (!w.opts.color) el.style.setProperty('--accent', 'var(--cpu)');
-  const v = $(el, '.v'), s1 = $(el, '.s1'), s2 = $(el, '.s2');
+  const v = $(el, '.v'), s1 = $(el, '.s1'), s2 = $(el, '.s2'), s3 = $(el, '.s3');
   return {
     el,
     update(s) {
       const f = s.fps, st = s.status || {};
       if (f) {
         v.textContent = String(Math.round(f.fps));
-        s1.innerHTML = f.low1 ? `1% low <b>${Math.round(f.low1)}</b>${f.ms ? ` · <b>${Number(f.ms).toFixed(1)}</b> ms` : ''}` : '';
-        s2.textContent = f.process ? f.process.charAt(0).toUpperCase() + f.process.slice(1) : '';
+        // each value on its own line: 1% low, frame time, then the game
+        s1.innerHTML = f.low1 ? `1% low <b>${Math.round(f.low1)}</b>` : '';
+        s2.innerHTML = f.ms ? `<b>${Number(f.ms).toFixed(1)}</b> ms` : '';
+        s3.innerHTML = f.process ? `Current: <b>${esc(f.process.charAt(0).toUpperCase() + f.process.slice(1))}</b>` : '';
       } else {
         v.textContent = dash;
-        s2.textContent = '';
+        s2.textContent = ''; s3.textContent = '';
         s1.textContent = st.source !== 'helper' ? 'needs the sensor helper' : !st.fpsSupported ? 'update the sensor helper' : st.fpsError ? 'could not start: admin?' : 'waiting for a game…';
       }
     },
@@ -259,7 +261,15 @@ function deckWidget(w, ctx) {
   const tabs = $(el, '.tabs'), grid = $(el, '.grid');
   const pages = w.opts.pages || [];
   let armed = null, armTimer = null;
+  let swiped = false; // true for a moment after a swipe, so the click that follows it presses nothing
   const keyEls = new Map();
+  // outline a key for a moment: 'ok' in the accent colour, 'bad' in red (a later mark replaces an earlier one)
+  const marks = new WeakMap();
+  const mark = (k, cls) => {
+    clearTimeout(marks.get(k));
+    k.classList.remove('ok', 'bad'); k.classList.add(cls);
+    marks.set(k, setTimeout(() => k.classList.remove('ok', 'bad'), cls === 'bad' ? 700 : 450));
+  };
 
   const disarm = () => {
     clearTimeout(armTimer);
@@ -291,6 +301,7 @@ function deckWidget(w, ctx) {
       k.onclick = (e) => {
         if (ctx.preview) return;
         e.stopPropagation();
+        if (swiped) return;
         if (b.confirm) {
           if (!armed || armed.id !== b.id) {
             disarm(); armed = { id: b.id, el: k, label: b.label || '' };
@@ -299,18 +310,59 @@ function deckWidget(w, ctx) {
           }
           disarm();
         }
-        ctx.press && ctx.press(b.id);
+        // instant feedback on the tap itself; the PC's answer (flash) only changes it if the press failed
+        mark(k, ctx.press && ctx.press(b.id) !== false ? 'ok' : 'bad');
       };
       keyEls.set(b.id, k);
       grid.appendChild(k);
     }
   }
   draw();
+
+  /* Swipe left / right (or drag with a mouse) to change page. Vertical scrolling is left to the browser. */
+  const go = (d) => {
+    const cur = deckPage.get(w.id) || 0, ni = Math.max(0, Math.min(pages.length - 1, cur + d));
+    if (ni === cur) return false;
+    deckPage.set(w.id, ni); draw();
+    if (grid.animate) grid.animate([{ transform: `translateX(${d * 36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    const on = tabs.querySelector('.on');
+    if (on) { const a = on.getBoundingClientRect(), b = tabs.getBoundingClientRect(); tabs.scrollLeft += a.left - b.left - (b.width - a.width) / 2; }
+    return true;
+  };
+  if (!ctx.preview && pages.length > 1) {
+    let s = null;
+    const move = (e) => {
+      if (!s || e.pointerId !== s.id) return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (!s.on && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) s.on = true; // a horizontal drag, not a tap or a scroll
+      if (!s.on) return;
+      const cur = deckPage.get(w.id) || 0, edge = (dx > 0 && cur === 0) || (dx < 0 && cur >= pages.length - 1);
+      grid.style.transition = 'none';
+      grid.style.transform = `translateX(${dx * (edge ? 0.2 : 0.6)}px)`; // follows the finger, resists at the first / last page
+    };
+    const up = (e) => {
+      if (!s || e.pointerId !== s.id) return;
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      const dx = e.clientX - s.x, was = s.on; s = null;
+      if (!was) return;
+      swiped = true; setTimeout(() => { swiped = false; }, 80); // the click that follows a swipe must not press a button
+      grid.style.transition = 'transform .15s ease-out'; grid.style.transform = '';
+      setTimeout(() => { grid.style.transition = ''; }, 170);
+      if (e.type === 'pointerup' && Math.abs(dx) >= Math.max(40, grid.clientWidth * 0.15)) go(dx < 0 ? 1 : -1);
+    };
+    grid.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || s) return;
+      s = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
+    grid.addEventListener('click', (e) => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+
   return {
     el, update() {},
     flash(id, ok) {
       const k = keyEls.get(id); if (!k) return false;
-      k.classList.add(ok ? 'ok' : 'bad'); setTimeout(() => k.classList.remove('ok', 'bad'), 450); return true;
+      mark(k, ok ? 'ok' : 'bad'); return true;
     },
     destroy() { clearTimeout(armTimer); },
   };

@@ -11,7 +11,7 @@ const app = createApp({ dataDir });
 app.listen().then(() => {
   const i = app.info();
   console.log('Sinus running (headless)');
-  i.urls.forEach((u) => console.log('  Phone URL:', u));
+  i.urls.forEach((u) => console.log('  Device URL:', u));
   console.log('  PIN:', i.pin);
   console.log('  Editor (this PC only):', app.adminUrl());
 }).catch((e) => { console.error(e.message); process.exit(1); });

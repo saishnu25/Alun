@@ -29,7 +29,7 @@ const safeEq = (a, b) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
-/** Addresses a phone on the same Wi-Fi can actually reach: real LAN adapters first, VPN and virtual adapters left out. */
+/** Addresses a device on the same Wi-Fi can actually reach: real LAN adapters first, VPN and virtual adapters left out. */
 function lanIps() {
   const virtual = /vethernet|vmware|virtualbox|vbox|wsl|docker|hyper-v|tailscale|zerotier|hamachi|wireguard|vpn|tap-|tun|bluetooth|loopback/i;
   const rank = (ip) => { const [a, b] = ip.split('.').map(Number); return a === 192 && b === 168 ? 0 : a === 10 ? 1 : a === 172 && b >= 16 && b <= 31 ? 2 : 3; };
@@ -57,7 +57,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
   const info = () => {
     const ips = lanIps();
     const port = server.address() ? server.address().port : store.settings.port;
-    return { ips, port, https: !!tls, urls: ips.map((ip) => `${tls ? 'https' : 'http'}://${ip}:${port}`), pin: store.settings.pin, clients: [...clients].filter((c) => c.role === 'phone').length };
+    return { ips, port, https: !!tls, urls: ips.map((ip) => `${tls ? 'https' : 'http'}://${ip}:${port}`), pin: store.settings.pin, clients: [...clients].filter((c) => c.role === 'device').length };
   };
 
   async function tick() {
@@ -67,7 +67,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
       const t0 = Date.now();
       try {
         const s = await stats.collect(sensorIds(store.layout));
-        s.status.phones = [...clients].filter((c) => c.role === 'phone').length;
+        s.status.devices = [...clients].filter((c) => c.role === 'device').length;
         clients.forEach((c) => send(c.ws, s));
       } catch (e) { console.log('[stats]', e.message); }
       await new Promise((r) => { timer = setTimeout(r, Math.max(100, store.settings.interval - (Date.now() - t0))); });
@@ -89,7 +89,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     else if (p.startsWith('/brand/')) { base = path.join(uiDir, 'brand'); rel = p.slice(7); }
     else if (p.startsWith('/icons/')) { base = path.join(uiDir, 'icons'); rel = p.slice(7); }
     else if (p === '/app' || p.startsWith('/app/')) { base = path.join(uiDir, 'editor'); rel = p.slice(5) || 'index.html'; }
-    else { base = path.join(uiDir, 'phone'); rel = p === '/' ? 'index.html' : p.slice(1); }
+    else { base = path.join(uiDir, 'device'); rel = p === '/' ? 'index.html' : p.slice(1); }
     if (!rel || rel.endsWith('/')) rel += 'index.html';
     const full = path.normalize(path.join(base, rel));
     return full.startsWith(base + path.sep) ? full : null;
@@ -187,7 +187,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       const local = isLoopback(req.socket.remoteAddress);
-      // phones on the network always use HTTPS: send a plain-http visitor to the https:// address
+      // devices on the network always use HTTPS: send a plain-http visitor to the https:// address
       if (tls && !req.socket.encrypted && !local) {
         res.writeHead(308, { Location: `https://${hostFor(req)}${String(req.url).startsWith('/') ? req.url : '/'}` });
         return res.end();
@@ -206,12 +206,12 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     const h = String(req.headers.host || '');
     return /^([\w-]+(\.[\w-]+)*|\[[0-9a-f:.]+\])(:\d{1,5})?$/i.test(h) ? h : `${lanIps()[0] || '127.0.0.1'}:${info().port}`;
   };
-  // One port serves both: TLS for phones and plain http for this PC's own window (127.0.0.1 only).
+  // One port serves both: TLS for devices and plain http for this PC's own window (127.0.0.1 only).
   // The first byte of a connection tells them apart (a TLS handshake always starts with 0x16).
   const httpServer = http.createServer(handler);
   const tlsServer = tls ? https.createServer(tls, handler) : null;
   const inner = tlsServer ? [httpServer, tlsServer] : [httpServer];
-  // every socket the splitter accepted: close() must drop them, or it waits forever for a phone or a
+  // every socket the splitter accepted: close() must drop them, or it waits forever for a device or a
   // kept-alive browser connection to hang up (and a restart, e.g. a port change, never finishes)
   const socks = new Set();
   const server = tlsServer ? net.createServer((sock) => {
@@ -230,7 +230,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
   /* ---------------- websocket ---------------- */
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   inner.forEach((s) => s.on('upgrade', (req, socket, head) => {
-    // with HTTPS on, a phone may not log in over unencrypted ws:// (the PIN would cross the Wi-Fi in the clear)
+    // with HTTPS on, a device may not log in over unencrypted ws:// (the PIN would cross the Wi-Fi in the clear)
     if (tls && s === httpServer && !isLoopback(req.socket.remoteAddress)) return socket.destroy();
     let u; try { u = new URL(req.url, 'http://x'); } catch { return socket.destroy(); }
     if (u.pathname !== '/ws') return socket.destroy();
@@ -244,7 +244,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     const pin = u.searchParams.get('pin') || '', admin = u.searchParams.get('admin') || '';
     let role = null;
     if (admin && isLoopback(ip) && safeEq(admin, adminToken)) role = 'admin';
-    else if (pin && safeEq(pin, store.settings.pin)) role = 'phone';
+    else if (pin && safeEq(pin, store.settings.pin)) role = 'device';
     if (!role) {
       const n = ((f && f.n) || 0) + 1;
       if (fails.size > 500) for (const [k, v] of fails) if (v.until < Date.now()) fails.delete(k);
@@ -275,8 +275,8 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
     ws.on('error', () => clients.delete(c));
   }
 
-  // A phone that sleeps or drops off the Wi-Fi often never closes its socket: ping every 30 s and drop
-  // the ones that don't answer, so the phone count is right and stats stop when nobody is watching.
+  // A device that sleeps or drops off the Wi-Fi often never closes its socket: ping every 30 s and drop
+  // the ones that don't answer, so the device count is right and stats stop when nobody is watching.
   const beat = setInterval(() => {
     for (const c of clients) {
       if (!c.alive) { clients.delete(c); try { c.ws.terminate(); } catch {} continue; }

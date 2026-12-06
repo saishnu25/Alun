@@ -1,11 +1,11 @@
 # Security
 
 ## How Sinus is protected
-- The phone needs a PIN. The phone only receives button IDs and labels, never the commands behind them.
+- The device needs a PIN. The device only receives button IDs and labels, never the commands behind them.
   After 10 wrong PINs a device is locked out for 5 minutes.
 - Commands, hotkeys and settings can only be edited from the Sinus window on the PC (local connection plus a
   random token generated on every launch). The editor pages and the settings API don't answer the network at all.
-- Phones connect over HTTPS with a certificate Sinus makes itself, so the PIN and everything else on your Wi-Fi is
+- Devices connect over HTTPS with a certificate Sinus makes itself, so the PIN and everything else on your Wi-Fi is
   encrypted. Plain `http://` from the network is redirected to HTTPS, and unencrypted WebSocket logins are refused.
   **Do not expose the port to the internet** (no port-forwarding). Use only networks you trust.
 - Pages are served with a strict Content-Security-Policy (scripts only from Sinus itself), no framing, and no-sniff.

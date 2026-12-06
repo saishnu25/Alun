@@ -20,7 +20,7 @@ function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions,
   let srv = null;
 
   async function listen() {
-    // phones always connect over HTTPS; plain http is only a fallback if no certificate could be made
+    // devices always connect over HTTPS; plain http is only a fallback if no certificate could be made
     let tls = null;
     try { tls = await ensureCert(dataDir, lanIps()); } catch (e) { console.log('[https] could not create a certificate, using http:', e.message); }
     srv = createServer({ store, stats, lhm, helper, actions: act, uiDir, adminToken, tls });

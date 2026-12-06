@@ -203,7 +203,7 @@ function renderLeft() {
         addProfile(p, `Duplicated \u2014 now editing "${p.name}"`);
       }, '', { title: 'Copy this profile and switch to the copy' }),
       pb('pencil', 'Rename', async () => { const n = await askText('Rename profile', profile().name); if (n) { profile().name = n; scheduleSave(); renderLeft(); } }),
-      pb('star', 'Favorite', () => { S.layout.activeProfile = profileId; api('POST', '/api/active', { id: profileId }); renderLeft(); }, '', { title: 'Make this the favorite: the profile the phone opens on' }),
+      pb('star', 'Favorite', () => { S.layout.activeProfile = profileId; api('POST', '/api/active', { id: profileId }); renderLeft(); }, '', { title: 'Make this the favorite: the profile the device opens on' }),
       pb('trash-2', 'Delete', async () => { if (!(await askConfirm('Delete profile', `Delete "${profile().name}"?`))) return; S.layout.profiles = ps.filter((p) => p.id !== profileId); if (S.layout.activeProfile === profileId) S.layout.activeProfile = S.layout.profiles[0].id; profileId = S.layout.profiles[0].id; selId = null; scheduleSave(); renderAll(); }, 'danger', { disabled: ps.length < 2 })),
     el('h4', {}, 'Screen'),
     el('div', { class: 'seg' }, ['landscape', 'portrait'].map((o) => el('button', { class: orient === o ? 'on' : '', onclick: () => { orient = o; selId = null; renderAll(); } }, o[0].toUpperCase() + o.slice(1)))),
@@ -669,39 +669,39 @@ function renderSettings() {
       row('Update rate', selectIn([[500, 'Fast (0.5 s)'], [1000, 'Normal (1 s)'], [2000, 'Relaxed (2 s)']], st.interval, (v) => saveSettings({ interval: +v }, true))),
       check('Start Sinus when Windows starts', st.startWithWindows, (v) => saveSettings({ startWithWindows: v }, true)),
       check('Keep running in the tray when I close the window', st.closeToTray, (v) => saveSettings({ closeToTray: v }, true)),
-      el('div', { class: 'help' }, 'Off (default): closing the window quits Sinus completely. The phone only works while Sinus is running. Tray → Quit always exits everything.'),
+      el('div', { class: 'help' }, 'Off (default): closing the window quits Sinus completely. The device only works while Sinus is running. Tray → Quit always exits everything.'),
     ),
-    el('div', { class: 'sec' }, el('h3', {}, 'Connection'),
-      portRow(st),
-      el('div', { class: 'help' }, 'Type a port (or press the dice for a random one), then Apply. The server restarts and the app reopens here; re-add the phone shortcut afterwards.'),
-      el('div', { class: 'help' + (S.info && !S.info.https ? ' warn' : '') }, S.info && !S.info.https
-        ? 'HTTPS could not start on this PC, so phones are using plain http for now. Restart Sinus to try again.'
-        : 'Phones always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Sinus makes its own certificate, so the first time, your phone shows a "not private / not secure" warning: choose Advanced (on iPhone: Show Details), then continue to the address.'),
-      row('LibreHardwareMonitor URL (fallback)', textIn(st.lhmUrl, (v) => saveSettings({ lhmUrl: v }), 'http://localhost:8085/data.json')),
-      el('div', { class: 'help' }, 'Only used if the built-in sensor helper is not running. You can ignore this.'),
-    ),
-    el('div', { class: 'sec', id: 'helper-sec' }, el('h3', {}, 'Hardware Sensors (Built-In)')),
     el('div', { class: 'sec' }, el('h3', {}, 'Appearance'),
-      el('div', { class: 'help' }, 'Applies to the phone screen and this editor.'),
+      el('div', { class: 'help' }, 'Applies to the device screen and this editor.'),
       el('div', { class: 'modes' }, MODES.map((m) => el('button', { class: 'mode' + (m === curMode ? ' on' : ''), title: m.hint || m.n, onclick: () => setMode(m) },
         el('span', { class: 'sw', style: `background:linear-gradient(135deg, ${m.bg} 50%, ${m.card} 50%)` }), m.n))),
       el('div', { class: 'help', style: 'margin-top:12px' }, 'Accent colours (CPU / GPU)' + (cur >= 0 ? ': ' + ACCENTS[cur].n : '')),
       el('div', { class: 'accents' }, ACCENTS.map((a) => { const c = a[th.mode === 'light' ? 'light' : 'dark']; return el('button', { class: 'acc' + (c[0] === th.cpu ? ' on' : ''), title: a.n, onclick: () => setAccent(a) }, el('i', { style: `background:${c[0]}` }), el('i', { style: `background:${c[1]}` })); }))),
+    el('div', { class: 'sec' }, el('h3', {}, 'Connection'),
+      portRow(st),
+      el('div', { class: 'help' }, 'Type a port (or press the dice for a random one), then Apply. The server restarts and the app reopens here; re-add the device shortcut afterwards.'),
+      el('div', { class: 'help' + (S.info && !S.info.https ? ' warn' : '') }, S.info && !S.info.https
+        ? 'HTTPS could not start on this PC, so devices are using plain http for now. Restart Sinus to try again.'
+        : 'Devices always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Sinus makes its own certificate, so the first time, your device shows a "not private / not secure" warning: choose Advanced (on iPhone: Show Details), then continue to the address.'),
+      row('LibreHardwareMonitor URL (fallback)', textIn(st.lhmUrl, (v) => saveSettings({ lhmUrl: v }), 'http://localhost:8085/data.json')),
+      el('div', { class: 'help' }, 'Only used if the built-in sensor helper is not running. You can ignore this.'),
+    ),
+    el('div', { class: 'sec', id: 'helper-sec' }, el('h3', {}, 'Hardware Sensors (Built-In)')),
     el('div', { class: 'sec', id: 'updates-sec' }, el('h3', {}, 'Updates')),
-    el('div', { class: 'sec', id: 'help-sec' }, el('h3', {}, 'Help'),
-      el('div', { class: 'help' }, 'New here? A short guided tour of the editor, Connect and Settings.'),
-      el('div', { class: 'btns' }, el('button', { class: 'btn', onclick: () => runTour() }, ic('circle-help'), 'Take the tour'))),
+    el('div', { class: 'sec' }, el('h3', {}, 'Backup'),
+      el('div', { class: 'btns' },
+        el('button', { class: 'btn', onclick: () => { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(S.layout, null, 2)], { type: 'application/json' })), download: 'sinus-layout.json' }); a.click(); } }, 'Export layout'),
+        el('label', { class: 'btn' }, 'Import layout', el('input', { type: 'file', accept: '.json', style: 'display:none', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { const next = await api('PUT', '/api/layout', JSON.parse(await f.text())); if (!next || !next.profiles) throw new Error('bad'); S.layout = next; noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); setSaved('Imported ✓'); } catch { setSaved('Import failed'); } } })),
+        el('button', { class: 'btn danger', onclick: async () => { if (!(await askConfirm('Reset layout', 'Replace ALL profiles, layouts and buttons with the defaults?'))) return; S.layout = await api('POST', '/api/reset-layout'); noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); } }, 'Reset to defaults'))),
     el('div', { class: 'sec' }, el('h3', {}, 'About'),
       el('div', { class: 'help' }, `Sinus${S.version ? ' v' + S.version : ''}: a side-screen dashboard and button deck for your PC.`),
       el('div', { class: 'help' }, 'Hardware sensors use LibreHardwareMonitorLib (MPL-2.0). Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.'),
       el('div', { class: 'btns' },
         el('a', { class: 'btn sm', href: 'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor', target: '_blank', rel: 'noreferrer' }, 'LibreHardwareMonitor source'),
         el('a', { class: 'btn sm', href: 'https://pawnio.eu', target: '_blank', rel: 'noreferrer' }, 'PawnIO'))),
-    el('div', { class: 'sec' }, el('h3', {}, 'Backup'),
-      el('div', { class: 'btns' },
-        el('button', { class: 'btn', onclick: () => { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(S.layout, null, 2)], { type: 'application/json' })), download: 'sinus-layout.json' }); a.click(); } }, 'Export layout'),
-        el('label', { class: 'btn' }, 'Import layout', el('input', { type: 'file', accept: '.json', style: 'display:none', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { const next = await api('PUT', '/api/layout', JSON.parse(await f.text())); if (!next || !next.profiles) throw new Error('bad'); S.layout = next; noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); setSaved('Imported ✓'); } catch { setSaved('Import failed'); } } })),
-        el('button', { class: 'btn danger', onclick: async () => { if (!(await askConfirm('Reset layout', 'Replace ALL profiles, layouts and buttons with the defaults?'))) return; S.layout = await api('POST', '/api/reset-layout'); noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); } }, 'Reset to defaults'))),
+    el('div', { class: 'sec', id: 'help-sec' }, el('h3', {}, 'Help'),
+      el('div', { class: 'help' }, 'New here? A short guided tour of the editor, Connect and Settings.'),
+      el('div', { class: 'btns' }, el('button', { class: 'btn', onclick: () => runTour() }, ic('circle-help'), 'Take the tour')))
   );
   renderHelper();
   renderUpdates();
@@ -798,22 +798,22 @@ async function renderConnect() {
   const stt = lastStats ? lastStats.status : {};
   const dot = (ok) => el('span', { class: 'dot ' + (ok ? 'ok' : 'bad') });
   P.append(
-    el('h2', {}, 'Connect your phone'),
-    el('div', { class: 'help' }, 'Phone and PC must be on the same Wi-Fi.'),
+    el('h2', {}, 'Connect your device'),
+    el('div', { class: 'help' }, 'Device and PC must be on the same Wi-Fi.'),
     el('div', { class: 'sec', style: 'display:flex;gap:22px;align-items:center;flex-wrap:wrap' },
       el('div', { class: 'qr' }, el('img', { src: qr.dataUrl })),
       el('div', {},
-        el('div', { class: 'help' }, 'Open this address in your phone\'s browser:'),
+        el('div', { class: 'help' }, 'Open this address in your device\'s browser:'),
         el('div', { class: 'urls' }, (S.info.urls.length ? S.info.urls : [`http://<this-pc>:${S.info.port}`]).map((u) => el('div', {}, el('code', {}, u)))),
         el('div', { class: 'help', style: 'margin-top:12px' }, 'PIN'),
         el('div', { class: 'pin' }, S.settings.pin),
         el('div', { class: 'btns' },
           el('button', { class: 'btn sm', onclick: async () => { const r = await api('POST', '/api/regenerate-pin'); S.settings.pin = r.pin; renderConnect(); } }, 'New PIN'),
           el('button', { class: 'btn sm', onclick: () => navigator.clipboard && navigator.clipboard.writeText(S.info.urls[0] || '') }, 'Copy URL')),
-        el('div', { class: 'help' }, 'Then add it to your Home Screen (iPhone: Share, Add to Home Screen. Android: menu, Install app or Add to Home screen) for a full-screen app. A new PIN signs out all phones.'))),
+        el('div', { class: 'help' }, 'Then add it to your Home Screen (iPhone: Share, Add to Home Screen. Android: menu, Install app or Add to Home screen) for a full-screen app. A new PIN signs out all devices.'))),
     el('div', { class: 'sec' }, el('h3', {}, 'Live status'),
       el('div', { class: 'status-list' },
-        el('div', {}, dot(stt.phones > 0), `${stt.phones || 0} phone(s) connected`),
+        el('div', {}, dot(stt.devices > 0), `${stt.devices || 0} device(s) connected`),
         el('div', {}, dot(stt.lhm), stt.lhm ? (stt.source === 'helper' ? 'Built-in sensor helper running' : 'Using LibreHardwareMonitor app (fallback)') : 'No sensor source (install the helper in Settings for CPU temp and extra sensors)'),
         el('div', {}, dot(!!stt.gpuSource), stt.gpuSource ? `GPU data from ${stt.gpuSource === 'lhm' ? 'hardware sensors' : 'nvidia-smi'}` : 'No GPU data yet'),
         el('div', {}, dot(stt.cpuTemp), stt.cpuTemp ? 'CPU temperature available' : 'No CPU temperature (install the sensor helper and PawnIO driver, see Settings)'))),
@@ -827,8 +827,8 @@ function connectWs() {
     const m = JSON.parse(e.data);
     if (m.t === 'stats') {
       lastStats = m; pushHistory(m); view && view.update(m);
-      $('#chip-phones').textContent = `${m.status.phones || 0} phone${m.status.phones === 1 ? '' : 's'}`;
-      $('#chip-phones').className = 'chip ' + (m.status.phones ? 'ok' : '');
+      $('#chip-devices').textContent = `${m.status.devices || 0} device${m.status.devices === 1 ? '' : 's'}`;
+      $('#chip-devices').className = 'chip ' + (m.status.devices ? 'ok' : '');
       $('#chip-lhm').textContent = m.status.lhm ? 'Sensors on' : 'Sensors off';
       $('#chip-lhm').className = 'chip ' + (m.status.lhm ? 'ok' : 'bad');
     } else if (m.t === 'layout' && S && m.active !== S.layout.activeProfile) { S.layout.activeProfile = m.active; renderLeft(); }

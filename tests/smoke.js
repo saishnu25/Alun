@@ -67,7 +67,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   const admin = { 'x-admin': app.adminToken };
 
   // static
-  for (const p of ['/', '/phone.js', '/shared/widgets.js', '/shared/widgets.css', '/icons/lucide/play.svg', '/icons/brands/spotify.svg', '/icons/index.json']) {
+  for (const p of ['/', '/device.js', '/shared/widgets.js', '/shared/widgets.css', '/icons/lucide/play.svg', '/icons/brands/spotify.svg', '/icons/index.json']) {
     const r = await fetch(base + p); assert.strictEqual(r.status, 200, p);
   }
   assert.strictEqual((await fetch(base + '/shared/../../package.json')).status === 200, false);
@@ -83,11 +83,11 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   // websocket auth
   const bad = await openWs(port, 'pin=000000');
   await until(() => bad.msgs.find((m) => m.t === 'auth_failed'));
-  const phone = await openWs(port, 'pin=424242');
-  const layout = await until(() => phone.msgs.find((m) => m.t === 'layout'));
-  assert.ok(!JSON.stringify(layout).includes('"action"'), 'phone must never receive actions');
-  assert.ok(!JSON.stringify(layout).includes('shutdown'), 'phone must never receive commands');
-  const stats = await until(() => phone.msgs.find((m) => m.t === 'stats'));
+  const device = await openWs(port, 'pin=424242');
+  const layout = await until(() => device.msgs.find((m) => m.t === 'layout'));
+  assert.ok(!JSON.stringify(layout).includes('"action"'), 'device must never receive actions');
+  assert.ok(!JSON.stringify(layout).includes('shutdown'), 'device must never receive commands');
+  const stats = await until(() => device.msgs.find((m) => m.t === 'stats'));
   assert.strictEqual(stats.cpu.temp, 58.5); assert.ok(stats.gpu && stats.gpu.name.includes('7800'));
   assert.ok(stats.net.down > 0 && stats.status.lhm === true);
   const adminWs = await openWs(port, 'admin=' + app.adminToken);
@@ -96,23 +96,23 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   // pressing buttons
   const deck = layout.layout.profiles[0].layouts.landscape.widgets.find((w) => w.type === 'deck');
   const play = deck.opts.pages[0].buttons[1];
-  phone.ws.send(JSON.stringify({ t: 'press', id: play.id }));
-  await until(() => phone.msgs.find((m) => m.t === 'ack' && m.id === play.id && m.ok));
+  device.ws.send(JSON.stringify({ t: 'press', id: play.id }));
+  await until(() => device.msgs.find((m) => m.t === 'ack' && m.id === play.id && m.ok));
   assert.deepStrictEqual(ran[0], { type: 'media', key: 'play_pause' });
-  phone.ws.send(JSON.stringify({ t: 'press', id: 'nope:0:0' }));
-  await until(() => phone.msgs.find((m) => m.t === 'ack' && m.id === 'nope:0:0' && !m.ok));
+  device.ws.send(JSON.stringify({ t: 'press', id: 'nope:0:0' }));
+  await until(() => device.msgs.find((m) => m.t === 'ack' && m.id === 'nope:0:0' && !m.ok));
   const lock = deck.opts.pages[3].buttons[0];
-  phone.ws.send(JSON.stringify({ t: 'press', id: lock.id }));
-  await until(() => phone.msgs.find((m) => m.t === 'ack' && m.id === lock.id && !m.ok && m.err === 'nope'));
+  device.ws.send(JSON.stringify({ t: 'press', id: lock.id }));
+  await until(() => device.msgs.find((m) => m.t === 'ack' && m.id === lock.id && !m.ok && m.err === 'nope'));
 
-  // editing layout live: add a sensor widget, phone gets it, sensors included in stats
+  // editing layout live: add a sensor widget, device gets it, sensors included in stats
   const full = state.layout;
   full.profiles[0].layouts.landscape.widgets.push({ id: 'sens1', type: 'sensor', x: 0, y: 0, w: 2, h: 1, opts: { sensorId: 'DESKTOP / Cooler Master AIO / Fans / Pump', max: 3000, unit: 'rpm' } });
-  const before = phone.msgs.filter((m) => m.t === 'layout').length;
+  const before = device.msgs.filter((m) => m.t === 'layout').length;
   const put = await fetch(base + '/api/layout', { method: 'PUT', headers: { ...admin, 'Content-Type': 'application/json' }, body: JSON.stringify(full) });
   assert.strictEqual(put.status, 200);
-  await until(() => phone.msgs.filter((m) => m.t === 'layout').length > before);
-  const withSensor = await until(() => phone.msgs.filter((m) => m.t === 'stats').reverse().find((m) => m.sensors && m.sensors['DESKTOP / Cooler Master AIO / Fans / Pump']));
+  await until(() => device.msgs.filter((m) => m.t === 'layout').length > before);
+  const withSensor = await until(() => device.msgs.filter((m) => m.t === 'stats').reverse().find((m) => m.sensors && m.sensors['DESKTOP / Cooler Master AIO / Fans / Pump']));
   assert.strictEqual(withSensor.sensors['DESKTOP / Cooler Master AIO / Fans / Pump'].v, 2650);
   const sensors = await (await fetch(base + '/api/sensors', { headers: admin })).json();
   assert.ok(sensors.ok && sensors.sensors.some((s) => s.name === 'Pump'));
@@ -131,7 +131,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   const qr = await (await fetch(base + '/api/qr', { headers: admin })).json(); assert.ok(qr.dataUrl.startsWith('data:image/png'));
   const np = await (await fetch(base + '/api/regenerate-pin', { method: 'POST', headers: admin })).json(); assert.notStrictEqual(np.pin, '424242');
 
-  // HTTPS is always on: the same port answers TLS (phones) and plain http (this PC only); websocket works over wss
+  // HTTPS is always on: the same port answers TLS (devices) and plain http (this PC only); websocket works over wss
   assert.ok(app.info().https && app.info().urls.every((u) => u.startsWith('https://')));
   const https = require('https');
   const tlsGet = (host, p) => new Promise((res, rej) => https.get({ host, port, path: p, rejectUnauthorized: false }, (r) => { let d = ''; r.on('data', (c) => (d += c)); r.on('end', () => res({ code: r.statusCode, d })); }).on('error', rej));
@@ -147,8 +147,8 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   // from the network: http:// is sent to https://, plain ws:// is refused, the editor doesn't answer
   const lan = require('../src/server').lanIps()[0];
   if (lan) {
-    const r = await fetch(`http://${lan}:${port}/phone.js?x=1`, { redirect: 'manual' });
-    assert.strictEqual(r.status, 308); assert.strictEqual(r.headers.get('location'), `https://${lan}:${port}/phone.js?x=1`);
+    const r = await fetch(`http://${lan}:${port}/device.js?x=1`, { redirect: 'manual' });
+    assert.strictEqual(r.status, 308); assert.strictEqual(r.headers.get('location'), `https://${lan}:${port}/device.js?x=1`);
     const evil = await new Promise((res) => http.get({ host: lan, port, path: '/', headers: { host: 'evil.example"><x' } }, (r2) => { r2.resume(); res(r2.headers.location); }));
     assert.strictEqual(evil, `https://${lan}:${port}/`, 'a bad Host header never reaches the redirect');
     assert.strictEqual((await tlsGet(lan, '/')).code, 200);
@@ -157,7 +157,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
     assert.strictEqual(plain, 'refused', 'no PIN over unencrypted ws from the network');
   } else console.log('(no LAN address: skipped network checks)');
 
-  // a port change finishes even while a phone is connected over HTTPS, and restarts don't leak store listeners
+  // a port change finishes even while a device is connected over HTTPS, and restarts don't leak store listeners
   const hooks = app.store.listenerCount('layout');
   const serving = async (p) => { for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${p}/`)).ok) return; } catch {} await new Promise((r) => setTimeout(r, 80)); } throw new Error('port ' + p + ' never came up'); };
   const held = new https.Agent({ keepAlive: true });
