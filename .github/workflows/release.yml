@@ -32,3 +32,17 @@ jobs:
         run: npx --yes electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # electron-builder can report success after an upload silently failed; make that a red build instead
+      - name: Check the release has every file
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          names=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          echo "$names"
+          missing=0
+          for f in latest.yml "Sinus-Setup-$v.exe" "Sinus-Setup-$v.exe.blockmap"; do
+            echo "$names" | grep -qxF "$f" || { echo "::error::$f is missing from release $GITHUB_REF_NAME"; missing=1; }
+          done
+          exit $missing
