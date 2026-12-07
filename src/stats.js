@@ -72,12 +72,14 @@ class Stats {
 
   async gpu() {
     let g = null;
-    if (Date.now() >= this.nvidiaMissingUntil) {
+    const l = this.lhm.summary.gpu;
+    // the sensor helper already reads the GPU: don't start an nvidia-smi process every tick
+    const helperHasGpu = !!(l && l.load != null && l.temp != null);
+    if (!helperHasGpu && Date.now() >= this.nvidiaMissingUntil) {
       const r = await readNvidia();
       if (r === 'missing') this.nvidiaMissingUntil = Date.now() + 60000;
       else if (r) { g = r; this.gpuSource = 'nvidia-smi'; }
     }
-    const l = this.lhm.summary.gpu;
     if (!g && l) { g = l; this.gpuSource = 'lhm'; }
     else if (g && l && g.temp == null) g.temp = l.temp;
     if (!g) this.gpuSource = null;

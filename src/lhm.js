@@ -95,7 +95,7 @@ function summarize(entries) {
       load: get('%', 'GPU Core'),
       power: get('W', 'GPU Package', 'GPU Core', 'GPU Total Board Power'),
       clock: get('MHz', 'GPU Core'),
-      fan: null,
+      fan: get('%', 'GPU Fan', 'GPU Fan 1'),
       mem_used: mb('GPU Memory Used', 'D3D Dedicated Memory Used'),
       mem_total: mb('GPU Memory Total', 'D3D Dedicated Memory Total'),
     };

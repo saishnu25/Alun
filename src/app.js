@@ -12,7 +12,7 @@ const { ensureCert } = require('./tls');
 /** Wires everything together. Used by the Electron shell and by the headless CLI/tests. */
 function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions, onSettings } = {}) {
   const store = new Store(dataDir);
-  const lhm = new Lhm(() => store.settings.lhmUrl);
+  const lhm = new Lhm(() => store.settings.lhmUrl, () => (process.env.SINUS_NO_HELPER ? '' : 'http://127.0.0.1:8786')); // SINUS_NO_HELPER: tests must not read a real helper
   const helper = new Helper(lhm);
   const stats = new Stats({ store, lhm });
   const act = actions || new Actions();

@@ -59,6 +59,7 @@ Windows doesn't expose most sensors to normal apps, so Sinus includes `SinusSens
 1. In Sinus open **Settings > Hardware Sensors (Built-In)** and press **Install helper**. Windows asks for administrator
    approval **once**; Sinus itself keeps running as a normal app.
 2. Sinus starts the helper when it opens and stops it when it closes.
+3. If Settings says **Installed but not running**, give it up to 20 seconds (some laptops are slow to open their hardware), then press **Restart helper**. Sinus already retries once on its own at startup. The helper writes what went wrong to `C:\Program Files\Sinus\Sensors\helper.log`, and Settings shows the Windows task result code. If it still will not start, press **Repair / update**, and check that antivirus or Windows Smart App Control is not blocking the unsigned helper.
 
 The helper is installed in `C:\Program Files\Sinus\Sensors`, where only administrators can change it. (Before
 v1.0.3 it went in your user folder, which any program running as you could change; Sinus offers to move it.)

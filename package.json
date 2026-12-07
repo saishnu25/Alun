@@ -1,7 +1,7 @@
 {
   "name": "sinus",
   "productName": "Sinus",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "PC stats + stream-deck style controls for your phone, tablet or any smart device, with a built-in layout editor",
   "main": "main.js",
   "scripts": {

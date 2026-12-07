@@ -134,7 +134,7 @@ async function start() {
   }
   applyLogin(core.store.settings.startWithWindows);
   setupUpdates();
-  core.helper.start().catch(() => {}); // sensor helper runs only while Sinus runs
+  core.helper.startAndVerify().catch(() => {}); // sensor helper runs only while Sinus runs
   tray = new Tray(nativeImage.createFromPath(asset('tray.png')));
   tray.on('click', showWindow);
   buildTray();

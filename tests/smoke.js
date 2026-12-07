@@ -6,6 +6,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const WebSocket = require('ws');
+process.env.SINUS_NO_HELPER = '1';
 const { createApp } = require('../src/app');
 const { parseCombo } = require('../src/actions');
 const { flatten, summarize } = require('../src/lhm');
@@ -88,7 +89,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   assert.ok(!JSON.stringify(layout).includes('"action"'), 'device must never receive actions');
   assert.ok(!JSON.stringify(layout).includes('shutdown'), 'device must never receive commands');
   const stats = await until(() => device.msgs.find((m) => m.t === 'stats'));
-  assert.strictEqual(stats.cpu.temp, 58.5); assert.ok(stats.gpu && stats.gpu.name.includes('7800'));
+  assert.strictEqual(stats.cpu.temp, 58.5); assert.ok(stats.gpu && (stats.status.gpuSource === 'nvidia-smi' || stats.gpu.name.includes('7800'))); // a real NVIDIA card on the test PC wins over the fake sensors
   assert.ok(stats.net.down > 0 && stats.status.lhm === true);
   const adminWs = await openWs(port, 'admin=' + app.adminToken);
   await until(() => adminWs.msgs.find((m) => m.t === 'hello' && m.role === 'admin'));

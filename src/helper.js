@@ -104,6 +104,18 @@ async function taskExe(name) {
   return m ? m[1].replace(/&amp;/g, '&').replace(/^"|"$/g, '').trim() : '';
 }
 
+/** Status and last exit code of a scheduled task. schtasks' CSV columns are fixed, so read them by position (any language). */
+async function taskInfo(name) {
+  const r = await run('schtasks.exe', ['/Query', '/TN', name, '/FO', 'CSV', '/V']);
+  if (r.code !== 0) return null;
+  const lines = r.out.split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) return null;
+  const row = (lines[1].match(/"([^"]*)"/g) || []).map((c) => c.slice(1, -1));
+  // columns: HostName, TaskName, Next Run Time, Status, Logon Mode, Last Run Time, Last Result
+  const last = row[6] === undefined || row[6] === '' ? NaN : Number(row[6]);
+  return { state: row[3] || '', lastResult: Number.isFinite(last) ? last : null };
+}
+
 class Helper {
   /** @param lhm the Lhm poller (tells us whether the helper is answering) */
   constructor(lhm) { this.lhm = lhm; }
@@ -115,7 +127,10 @@ class Helper {
     const installed = exe !== null;
     const safeDir = installDir().toLowerCase() + path.sep;
     const h = this.lhm.helper;
+    const task = installed && !h ? await taskInfo(TASK) : null; // why it is not running, for the Settings page
     return {
+      taskState: task ? task.state : null,
+      lastResult: task ? task.lastResult : null,
       supported: true,
       bundled: !!bundledExe(),
       bundledVersion: bundledVersion(),
@@ -129,6 +144,17 @@ class Helper {
     };
   }
 
+  /** Waits (up to ms) for the helper to start answering, so the Settings page doesn't report "not running" too early. */
+  async waitRunning(ms = 20000) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      await this.lhm.poll();
+      if (this.lhm.helper) return true;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    return false;
+  }
+
   async install() {
     if (!isWin) throw new Error('Windows only');
     const src = bundledExe();
@@ -137,6 +163,7 @@ class Helper {
     const r = await elevated(installScript({ src, dir: installDir(), user, notices: path.dirname(src) }));
     if (r.code === 1223) throw new Error('Cancelled: administrator approval is needed once to read hardware sensors.');
     if (r.code !== 0) throw new Error((r.err || r.out || 'install failed').trim().slice(0, 300));
+    await this.waitRunning();
     return true;
   }
 
@@ -162,6 +189,15 @@ class Helper {
   async start() {
     if ((await run('schtasks.exe', ['/Run', '/TN', TASK])).code === 0) return true;
     return (await run('schtasks.exe', ['/Run', '/TN', LEGACY_TASK])).code === 0;
+  }
+
+  /** Called when Sinus opens: start the helper, and if it still isn't answering (slow laptop, task not yet ready), try once more. */
+  async startAndVerify() {
+    if (!isWin) return false;
+    if (!(await this.start())) return false; // not installed
+    if (await this.waitRunning(15000)) return true;
+    await this.stop(); await this.start();
+    return this.waitRunning(20000);
   }
   async stop() {
     const a = (await run('schtasks.exe', ['/End', '/TN', TASK])).code === 0;

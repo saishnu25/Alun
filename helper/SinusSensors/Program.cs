@@ -12,11 +12,27 @@ using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
 
 const string AppName = "SinusSensors";
-const string Version = "1.1.1";
+const string Version = "1.1.2";
 const int Port = 8786;
+
+// Anything that goes wrong is written next to the exe (Program Files: only administrators can change it), so a
+// helper that "installed but does not run" on someone's PC leaves a reason behind instead of dying silently.
+string logPath = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? ".", "helper.log");
+void Log(string msg)
+{
+    try
+    {
+        if (File.Exists(logPath) && new FileInfo(logPath).Length > 64 * 1024) File.Delete(logPath);
+        File.AppendAllText(logPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg}{Environment.NewLine}");
+    }
+    catch { }
+}
+AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("unhandled: " + e.ExceptionObject);
+TaskScheduler.UnobservedTaskException += (_, e) => { Log("task: " + e.Exception); e.SetObserved(); };
 
 using var mutex = new Mutex(true, "Global\\SinusSensorsHelper", out bool first);
 if (!first) return; // already running
+Log($"starting v{Version}");
 
 var fpsMon = new FpsMonitor();
 
@@ -30,7 +46,16 @@ var computer = new Computer
     IsNetworkEnabled = true,
     IsStorageEnabled = true,
 };
-try { computer.Open(); } catch { /* keep going: some hardware groups may fail without driver/admin */ }
+// Hardware is opened in the background: on some laptops this takes many seconds (or hangs on a driver), and the
+// web endpoint must answer meanwhile so Sinus can see that the helper is alive.
+var gate = new object();
+bool hwReady = false;
+new Thread(() =>
+{
+    try { lock (gate) { computer.Open(); } Log("hardware opened"); }
+    catch (Exception ex) { Log("computer.Open failed: " + ex.Message); /* keep going: some hardware groups may fail without driver/admin */ }
+    hwReady = true;
+}) { IsBackground = true, Name = "SinusHwOpen" }.Start();
 
 bool isAdmin = false;
 try
@@ -79,7 +104,6 @@ string Unit(SensorType t) => t switch
     _ => "",
 };
 
-var gate = new object();
 long lastUpdate = 0;
 byte[] cached = Array.Empty<byte>();
 
@@ -123,6 +147,7 @@ byte[] Snapshot()
                 w.WriteString("version", Version);
                 w.WriteBoolean("admin", isAdmin);
                 w.WriteBoolean("pawnio", PawnIoInstalled());
+                w.WriteBoolean("ready", hwReady);
                 w.WriteNumber("ts", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 w.WriteStartArray("sensors");
                 foreach (var hw in computer.Hardware) WriteHardware(w, hw);
@@ -152,7 +177,7 @@ byte[] Snapshot()
 var listener = new HttpListener();
 listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
 try { listener.Start(); }
-catch { return; } // port taken
+catch (Exception ex) { Log("could not listen on port " + Port + ": " + ex.Message); return; } // port taken
 
 while (listener.IsListening)
 {
