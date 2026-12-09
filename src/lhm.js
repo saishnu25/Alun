@@ -120,6 +120,7 @@ class Lhm {
     this.getHelperUrl = getHelperUrl;
     this.source = null;        // 'helper' | 'lhm' | null
     this.helper = null;        // {admin, pawnio, version} when the built-in helper answers
+    this.helperSeen = 0;       // when it last answered: a single slow or missed answer does not count as gone
     this.entries = [];
     this.summary = {};
     this.ok = false;
@@ -152,8 +153,13 @@ class Lhm {
         this.fps = data.fps && Number.isFinite(data.fps.fps) ? data.fps : null;
         this.fpsSupported = 'fpsOn' in data; this.fpsError = data.fpsError || null;
         this.source = 'helper'; this.ok = true; this.warned = false;
+        this.helperSeen = Date.now();
         return;
-      } catch { this.helper = null; }
+      } catch {
+        // the helper can take a moment under load: keep its last readings for 15 s before calling it gone
+        if (this.helper && Date.now() - this.helperSeen < 15000) return;
+        this.helper = null;
+      }
     }
     const url = this.getUrl();
     if (!url) { this.ok = false; this.source = null; this.entries = []; this.summary = {}; return; }

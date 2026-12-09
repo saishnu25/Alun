@@ -33,7 +33,10 @@ const payload = { app: 'SinusSensors', version: '1.1.2', admin: true, pawnio: tr
   assert.ok(lhm.ok && lhm.helper.admin && lhm.helper.pawnio);
   assert.ok(lhm.sensor('Cooler Master AIO / Fan / Pump'));
   srv.close();
-  await lhm.poll(); // helper gone, no fallback url
+  await lhm.poll(); // one missed answer: the helper still counts as running (it may just be busy)
+  assert.ok(lhm.ok && lhm.helper, 'a single missed answer is not "helper gone"');
+  lhm.helperSeen = Date.now() - 16000; // ...but not after 15 s of silence
+  await lhm.poll();
   assert.strictEqual(lhm.ok, false);
   assert.strictEqual(lhm.helper, null);
 

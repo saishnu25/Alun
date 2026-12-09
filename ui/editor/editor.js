@@ -773,9 +773,14 @@ function runTour() {
 }
 
 /* ---------- built-in sensor helper ---------- */
+let helperTimer = null, helperDownSince = 0;
 async function renderHelper() {
   const box = $('#helper-sec'); if (!box) return;
   let h; try { h = await api('GET', '/api/helper'); } catch { return; }
+  // while the helper is installed but not answering yet, look again every few seconds so the page corrects itself
+  clearTimeout(helperTimer);
+  if (h.supported && h.installed && !h.running) { helperDownSince = helperDownSince || Date.now(); helperTimer = setTimeout(() => { if ($('#helper-sec')) renderHelper(); }, 3000); } else helperDownSince = 0;
+  const waiting = !!helperDownSince && Date.now() - helperDownSince < 30000; // not a problem yet: some laptops need up to 20 s
   const keep = box.firstChild; box.innerHTML = ''; box.append(keep);
   const msg = el('div', { class: 'help' });
   const act = async (action, label) => {
@@ -786,15 +791,16 @@ async function renderHelper() {
   };
   if (!h.supported) { box.append(el('div', { class: 'help' }, 'Sensor helper is Windows-only.')); return; }
   const state = h.running ? `Running${h.admin ? ' (administrator)' : ', NOT elevated, so some sensors are missing'}${h.version ? ' · v' + h.version : ''}`
-    : h.installed ? 'Installed but not running' : h.bundled ? 'Not installed yet' : 'Helper not built yet';
+    : h.installed ? (waiting ? 'Starting…' : 'Installed but not running') : h.bundled ? 'Not installed yet' : 'Helper not built yet';
   box.append(
-    el('div', { class: 'help' }, el('span', { class: 'dot ' + (h.running ? 'ok' : 'bad') }), ' ', state),
+    el('div', { class: 'help' }, el('span', { class: 'dot ' + (h.running ? 'ok' : waiting ? '' : 'bad') }), ' ', state),
     el('div', { class: 'help' }, 'Reads CPU temperature, power, fans and more without needing the LibreHardwareMonitor app. Installing asks for administrator approval once (it registers an on-demand task that Sinus starts and stops with itself). Sinus itself stays non-admin.'),
     // PawnIO is optional: only mention it (as a plain note, not a warning) when it is the reason CPU temperature is missing
     h.running && h.pawnio === false && !(lastStats && lastStats.status && lastStats.status.cpuTemp) ? el('div', { class: 'help' }, 'Optional: the PawnIO driver is not installed, so CPU temperature and some motherboard sensors are unavailable. Press Install PawnIO below to add it (one admin prompt; it comes from the official PawnIO source through winget). Some anti-cheat systems dislike it, see DISCLAIMER.md.') : '',
     h.running && h.bundledVersion && h.version && h.bundledVersion !== h.version ? el('div', { class: 'help warn' }, `A newer helper (v${h.bundledVersion}) is bundled with Sinus. Press "Repair / update" below (one admin prompt) to use it. The FPS widget needs it.`) : '',
     h.installed && h.insecure ? el('div', { class: 'help warn' }, 'Security update needed: the helper is installed in a folder that other programs on this PC can change, and Windows starts it with administrator rights. Press "Repair / update" below (one admin prompt) to move it to Program Files, where only administrators can change it.') : '',
-    h.installed && !h.running ? el('div', { class: 'help warn' }, 'The helper is registered but is not answering yet. It can take up to 20 seconds to start on some laptops. Press Restart helper, then Refresh. If it stays like this' + (h.lastResult ? ` (Windows task result ${h.lastResult >>> 0})` : '') + ', press Repair / update. A log is kept at C:\Program Files\Sinus\Sensors\helper.log. Antivirus or Smart App Control can also block an unsigned helper.') : '',
+    h.installed && !h.running && waiting ? el('div', { class: 'help' }, 'The helper is starting. Some laptops take up to 20 seconds; this page updates by itself.') : '',
+    h.installed && !h.running && !waiting ? el('div', { class: 'help warn' }, 'The helper is registered but is not answering yet. It can take up to 20 seconds to start on some laptops. Press Restart helper, then Refresh. If it stays like this' + (h.lastResult ? ` (Windows task result ${h.lastResult >>> 0})` : '') + ', press Repair / update. A log is kept at C:\\Program Files\\Sinus\\Sensors\\helper.log. Antivirus or Smart App Control can also block an unsigned helper.') : '',
     !h.bundled ? el('div', { class: 'help warn' }, 'SinusSensors.exe is missing. Run helper\\build-helper.bat once (needs the free .NET 10 SDK), then reopen Sinus. See README.') : '',
     el('div', { class: 'btns' },
       h.bundled ? el('button', { class: 'btn sm', onclick: () => act('install', h.installed ? 'Repairing' : 'Installing') }, h.installed ? 'Repair / update' : 'Install helper') : '',
