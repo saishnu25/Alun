@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 # Reads "now playing" from Windows (the same source as the volume flyout) and can seek / skip.
 # Talks to Sinus over stdin/stdout, one line in, one line out:
 #   P            -> ok <json|null>   what is playing now
-#   A            -> ok <base64 jpeg|null>   cover art of what is playing
+#   A            -> ok {mime,data,err}   cover art of what is playing
 #   C toggle|next|prev -> ok
 #   S <ms>       -> ok   jump to this position
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -11,6 +11,7 @@ try {
   $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
   $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
   $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+  $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
   $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
   function Await($op, [Type]$type) {
@@ -65,19 +66,29 @@ function Poll {
   return ($o | ConvertTo-Json -Compress)
 }
 
-# cover art, shrunk to a small jpeg so it is cheap to send to a phone
-function Art {
-  $s = PickSession
-  if ($s -eq $null) { return 'null' }
-  $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-  if ($p.Thumbnail -eq $null) { return 'null' }
-  $st = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-  $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
-  $ms = New-Object System.IO.MemoryStream
-  $net.CopyTo($ms)
-  if ($ms.Length -eq 0 -or $ms.Length -gt 8388608) { return 'null' }
-  $ms.Position = 0
+# cover art as { mime, data (base64), err }. Reading the bytes is tried two ways, shrinking to a small jpeg is a bonus
+# that is skipped if it fails, and every failure is reported in err so it can be seen instead of swallowed.
+$script:artErr = ''
+function ReadBytes($st) {
+  try {
+    $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
+    $ms = New-Object System.IO.MemoryStream
+    $net.CopyTo($ms)
+    if ($ms.Length -gt 0) { return ,$ms.ToArray() }
+    $script:artErr += 'stream was empty; '
+  } catch { $script:artErr += 'stream: ' + $_.Exception.Message + '; ' }
+  try {
+    $reader = New-Object Windows.Storage.Streams.DataReader($st.GetInputStreamAt(0))
+    $n = Await ($reader.LoadAsync([uint32]$st.Size)) ([uint32])
+    $bytes = New-Object byte[] $n
+    $reader.ReadBytes($bytes)
+    if ($bytes.Length -gt 0) { return ,$bytes }
+  } catch { $script:artErr += 'reader: ' + $_.Exception.Message + '; ' }
+  return $null
+}
+function Shrink($bytes) {
   Add-Type -AssemblyName System.Drawing
+  $ms = New-Object System.IO.MemoryStream(,$bytes)
   $img = [System.Drawing.Image]::FromStream($ms)
   $k = [math]::Min(1.0, 200.0 / [math]::Max($img.Width, $img.Height))
   $w = [math]::Max(1, [int]($img.Width * $k)); $h = [math]::Max(1, [int]($img.Height * $k))
@@ -86,13 +97,24 @@ function Art {
   $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
   $g.DrawImage($img, 0, 0, $w, $h)
   $g.Dispose(); $img.Dispose()
-  $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
-  $ep = New-Object System.Drawing.Imaging.EncoderParameters(1)
-  $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]82)
   $out = New-Object System.IO.MemoryStream
-  $bmp.Save($out, $codec, $ep)
+  $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Jpeg)
   $bmp.Dispose()
-  return ('"' + [Convert]::ToBase64String($out.ToArray()) + '"')
+  return ,$out.ToArray()
+}
+function Art {
+  $script:artErr = ''
+  $s = PickSession
+  if ($s -eq $null) { return '{"err":"nothing is playing"}' }
+  $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+  if ($p.Thumbnail -eq $null) { return '{"err":"this player gives Windows no cover picture"}' }
+  $st = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+  $mime = [string]$st.ContentType
+  $bytes = ReadBytes $st
+  if ($bytes -eq $null) { return (@{ err = $script:artErr } | ConvertTo-Json -Compress) }
+  try { $bytes = Shrink $bytes; $mime = 'image/jpeg' } catch { $script:artErr += 'resize: ' + $_.Exception.Message + '; ' }
+  if ($bytes.Length -gt 3145728) { return '{"err":"cover picture is too large"}' }
+  return (@{ mime = $mime; data = [Convert]::ToBase64String($bytes); err = $script:artErr } | ConvertTo-Json -Compress)
 }
 
 [Console]::Out.WriteLine('ready')

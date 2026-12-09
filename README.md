@@ -128,6 +128,7 @@ Details and how to report a problem: [SECURITY.md](SECURITY.md).
 - **Port busy:** change it in Settings (type a port or press the dice, then Apply).
 - **Device address changed:** your PC got a new IP. Reserve it in your router, or re-add the Home Screen icon.
 - **Hibernate does nothing:** turn hibernation on once with `powercfg /h on` in an administrator Command Prompt.
+- **Media player shows no cover art:** not every player gives Windows a cover picture. To see what Windows is told, play something and run `powershell -ExecutionPolicy Bypass -File tools\media-test.ps1` from the Sinus folder.
 - **Headless mode (no window):** `npm run headless`.
 
 ## Credits and licences

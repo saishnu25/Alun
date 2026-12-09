@@ -112,6 +112,7 @@ class Media {
     this.supported = this.provider.available !== false;
     this.state = null;
     this.art = { key: null, data: null, v: 0 };
+    this.artError = null;
     this._gen = 0; this._timer = null; this._busy = false; this._artTries = 0;
   }
 
@@ -156,10 +157,17 @@ class Media {
       const key = m ? m.key : null;
       if (m && key !== this.art.key) { this.art = { key, data: null, v: this.art.v + 1 }; this._artTries = 0; }
       // the cover can arrive a moment after the track changes, so try a few times
-      if (m && this.art.key === key && !this.art.data && this._artTries < 3) {
+      if (m && this.art.key === key && !this.art.data && this._artTries < 5) {
         this._artTries++;
-        const b64 = await this.provider.art().catch(() => null);
-        if (b64 && typeof b64 === 'string' && this.wanted && this.art.key === key) this.art = { key, data: 'data:image/jpeg;base64,' + b64, v: this.art.v + 1 };
+        let r = null;
+        try { r = await this.provider.art(); this.artError = null; } catch (e) { this.artError = e.message; }
+        if (r && typeof r === 'object') {
+          if (r.data && /^image\/(jpeg|png|gif|webp|bmp)$/i.test(r.mime || '') && /^[A-Za-z0-9+/=]+$/.test(r.data) && this.wanted && this.art.key === key) {
+            this.art = { key, data: `data:${r.mime.toLowerCase()};base64,${r.data}`, v: this.art.v + 1 };
+            this.artError = null;
+          } else if (r.err) this.artError = String(r.err).slice(0, 200);
+        }
+        if (this.artError && this._artTries === 5) console.log('[media] no cover art:', this.artError);
       }
     } catch (e) {
       this.state = null;

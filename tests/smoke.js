@@ -71,7 +71,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   const ran = [];
   const mediaCalls = [];
   const track = { key: 'a|T|A|Al|200', app: 'Spotify.exe', title: 'Song', artist: 'Band', album: 'Album', status: 'playing', pos: 5000, dur: 200000, rate: 1, seek: true, prev: true, next: true, toggle: true };
-  const fakeMedia = { available: true, poll: async () => ({ ...track }), art: async () => 'QUJD', control: async (c) => { mediaCalls.push(['control', c]); }, seek: async (ms) => { mediaCalls.push(['seek', ms]); }, close() {} };
+  const fakeMedia = { available: true, poll: async () => ({ ...track }), art: async () => ({ mime: 'image/jpeg', data: 'QUJD', err: '' }), control: async (c) => { mediaCalls.push(['control', c]); }, seek: async (ms) => { mediaCalls.push(['seek', ms]); }, close() {} };
   const app = createApp({ dataDir: dir, media: fakeMedia, actions: { run: async (a) => { ran.push(a); if (a.type === 'lock') throw new Error('nope'); }, close() {} } });
   app.store.updateSettings({ port: 18765, lhmUrl: `http://127.0.0.1:${lhmPort}/data.json`, pin: '424242' });
   await app.listen();

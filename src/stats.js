@@ -122,7 +122,7 @@ class Stats {
       sensors,
       fps: this.lhm.fps,
       media: this.media ? this.media.snapshot() : null,
-      status: { lhm: this.lhm.ok, source: this.lhm.source, gpuSource: this.gpuSource, cpuTemp: cpu.temp != null, fpsSupported: this.lhm.fpsSupported, fpsError: this.lhm.fpsError, mediaSupported: this.media ? this.media.supported : false },
+      status: { lhm: this.lhm.ok, source: this.lhm.source, gpuSource: this.gpuSource, cpuTemp: cpu.temp != null, fpsSupported: this.lhm.fpsSupported, fpsError: this.lhm.fpsError, mediaSupported: this.media ? this.media.supported : false, mediaArtError: this.media ? this.media.artError : null },
       ts: Date.now(),
     };
   }
