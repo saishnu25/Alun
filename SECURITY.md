@@ -1,7 +1,7 @@
 # Security
 
 ## How Sinus is protected
-- The device needs a PIN. The device only receives button IDs and labels, never the commands behind them.
+- The device needs a PIN. The device only receives button IDs and labels, never the commands behind them. With a Media player widget, a connected device can also pause, skip and seek the media that is playing on the PC, and nothing else.
   After 10 wrong PINs a device is locked out for 5 minutes.
 - Commands, hotkeys and settings can only be edited from the Sinus window on the PC (local connection plus a
   random token generated on every launch). The editor pages and the settings API don't answer the network at all.

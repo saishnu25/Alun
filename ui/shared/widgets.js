@@ -14,6 +14,7 @@ export const TYPES = {
   label: { label: 'Text label', w: 3, h: 1 },
   deck: { label: 'Button deck', w: 6, h: 4 },
   fps: { label: 'FPS', w: 3, h: 2 },
+  media: { label: 'Media player', w: 6, h: 3 },
 };
 
 export const history = { cpu: [], gpu: [], len: 90 };
@@ -226,7 +227,8 @@ function graphWidget(w) {
   const el = root('graph', w, '<canvas></canvas><div class="legend"></div>');
   const cv = $(el, 'canvas'), legend = $(el, '.legend');
   const series = w.opts.series && w.opts.series.length ? w.opts.series : ['cpu', 'gpu'];
-  legend.innerHTML = series.map((s) => `<i class="l-${s}"></i>${s.toUpperCase()}`).join(' ');
+  legend.innerHTML = series.map((s) => `<i class="l-${s}"></i>${s.toUpperCase()} <b class="pv" data-s="${s}">${dash}</b>`).join(' ');
+  const pv = {}; legend.querySelectorAll('.pv').forEach((b) => { pv[b.dataset.s] = b; });
   const draw = () => {
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
     if (!W || !H) return;
@@ -236,6 +238,8 @@ function graphWidget(w) {
     const cs = getComputedStyle(el);
     x.strokeStyle = cs.getPropertyValue('--line').trim() || '#222a37'; x.lineWidth = 1;
     [0.25, 0.5, 0.75].forEach((f) => { x.beginPath(); x.moveTo(0, H * f); x.lineTo(W, H * f); x.stroke(); });
+    x.fillStyle = cs.getPropertyValue('--muted').trim() || '#888'; x.font = '9px system-ui, sans-serif'; x.textBaseline = 'bottom';
+    [0.25, 0.5, 0.75].forEach((f) => x.fillText(Math.round((1 - f) * 100) + '%', 3, H * f - 1));
     const colors = { cpu: cs.getPropertyValue('--cpu').trim() || '#6ea8fe', gpu: cs.getPropertyValue('--gpu').trim() || '#a8cbff' };
     for (const sName of series) {
       const arr = history[sName];
@@ -251,7 +255,14 @@ function graphWidget(w) {
     }
   };
   const ro = new ResizeObserver(draw); ro.observe(cv);
-  return { el, update: draw, destroy() { ro.disconnect(); } };
+  return {
+    el,
+    update() {
+      for (const sName of series) { const arr = history[sName], v = arr[arr.length - 1]; if (pv[sName]) pv[sName].textContent = v == null ? dash : Math.round(v) + '%'; }
+      draw();
+    },
+    destroy() { ro.disconnect(); },
+  };
 }
 
 const deckPage = new Map(); // widget id -> page index (survives re-render)
@@ -368,6 +379,107 @@ function deckWidget(w, ctx) {
   };
 }
 
+/* ---------- media player ---------- */
+const fmtTime = (ms) => {
+  const t = Math.max(0, Math.floor((ms || 0) / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+};
+const mediaBtn = (cls, icon, label) => `<button type="button" class="mb ${cls}" aria-label="${label}">${iconHtml('lucide:' + icon)}</button>`;
+
+function mediaWidget(w, ctx) {
+  const showArt = w.opts.art !== false, showCtl = w.opts.controls !== false;
+  const el = root('media', w, `<div class="mp${showArt ? '' : ' noart'}">
+    <div class="art"><img alt=""><span class="ph">${iconHtml('lucide:music')}</span></div>
+    <div class="mi">
+      <h3 class="ttl"></h3>
+      <div class="tt"></div><div class="ar"></div>
+      <div class="sk"><span class="tc">0:00</span><input class="scr" type="range" min="0" max="1000" step="1" value="0" aria-label="Position"><span class="td">0:00</span></div>
+      ${showCtl ? `<div class="ct">${mediaBtn('prev', 'skip-back', 'Previous')}${mediaBtn('pp', 'play', 'Play or pause')}${mediaBtn('next', 'skip-forward', 'Next')}</div>` : ''}
+    </div></div>`);
+  if (!w.opts.color) el.style.setProperty('--accent', 'var(--cpu)');
+  const ttl = $(el, '.ttl'), tt = $(el, '.tt'), ar = $(el, '.ar'), scr = $(el, '.scr'), tc = $(el, '.tc'), td = $(el, '.td');
+  const img = $(el, 'img'), art = $(el, '.art'), pp = $(el, '.pp'), prev = $(el, '.prev'), next = $(el, '.next');
+  const mp = $(el, '.mp');
+  let m = null, at = 0, dragging = false, artMsg = null, shownArt = null;
+  const title = w.opts.title || 'Now playing';
+  ttl.textContent = title;
+
+  // the position moves on by itself between updates, so the bar glides instead of jumping once a second
+  const here = () => {
+    if (!m) return 0;
+    const p = m.status === 'playing' ? m.pos + (Date.now() - at) * (m.rate || 1) : m.pos;
+    return m.dur ? Math.min(m.dur, Math.max(0, p)) : Math.max(0, p);
+  };
+  const paint = () => {
+    if (!m) return;
+    const p = dragging ? (scr.value / 1000) * m.dur : here();
+    if (!dragging && m.dur) scr.value = String(Math.round((p / m.dur) * 1000));
+    tc.textContent = fmtTime(p);
+    scr.style.setProperty('--p', (m.dur ? (p / m.dur) * 100 : 0) + '%');
+  };
+  const send = (msg) => { if (!ctx.preview && ctx.media) ctx.media(msg); };
+  if (pp) pp.onclick = (e) => { e.stopPropagation(); send({ cmd: 'toggle' }); };
+  if (prev) prev.onclick = (e) => { e.stopPropagation(); send({ cmd: 'prev' }); };
+  if (next) next.onclick = (e) => { e.stopPropagation(); send({ cmd: 'next' }); };
+  scr.addEventListener('input', () => { if (!m || !m.dur) return; dragging = true; paint(); });
+  scr.addEventListener('change', () => {
+    if (!m || !m.dur) { dragging = false; return; }
+    const ms = Math.round((scr.value / 1000) * m.dur);
+    // show the new place at once; the PC's answer arrives with the next update
+    m.pos = ms; at = Date.now(); dragging = false; paint();
+    send({ cmd: 'seek', ms });
+  });
+  scr.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  const showArtNow = () => {
+    const ok = showArt && artMsg && m && artMsg.key === m.key && artMsg.art;
+    const src = ok ? artMsg.art : null;
+    if (src !== shownArt) { shownArt = src; if (src) img.src = src; else img.removeAttribute('src'); }
+    art.classList.toggle('has', !!src);
+  };
+  const tick = setInterval(() => { if (m && m.status === 'playing' && !dragging) paint(); }, 250);
+
+  if (ctx.preview) {
+    // the editor shows a sample so the tile can be sized and coloured
+    m = { status: 'paused', title: 'Song title', artist: 'Artist · Album', pos: 72000, dur: 225000, rate: 1, seek: true, prev: true, next: true, toggle: true };
+    tt.textContent = m.title; ar.textContent = m.artist; td.textContent = fmtTime(m.dur); scr.disabled = true; paint();
+    if (pp) pp.innerHTML = iconHtml('lucide:pause');
+  }
+
+  return {
+    el,
+    update(s) {
+      if (ctx.preview) return;
+      const nm = s.media;
+      if (!nm) {
+        m = null; mp.classList.add('idle'); mp.classList.remove('live');
+        ttl.textContent = title;
+        tt.textContent = s.status && s.status.mediaSupported === false ? 'Not supported on this PC' : 'Nothing playing';
+        ar.textContent = s.status && s.status.mediaSupported === false ? 'Needs Windows 10 or 11' : 'Play something on the PC';
+        tc.textContent = '0:00'; td.textContent = '0:00'; scr.value = '0'; scr.disabled = true; scr.style.setProperty('--p', '0%');
+        if (pp) pp.innerHTML = iconHtml('lucide:play');
+        showArtNow();
+        return;
+      }
+      const changed = !m || m.key !== nm.key;
+      m = nm; at = Date.now();
+      mp.classList.remove('idle'); mp.classList.add('live');
+      ttl.textContent = (nm.status === 'paused' ? 'Paused' : nm.status === 'stopped' ? 'Stopped' : title) + (nm.app ? ' · ' + nm.app : '');
+      if (changed || tt.textContent !== nm.title) { tt.textContent = nm.title || 'Unknown'; ar.textContent = [nm.artist, nm.album].filter(Boolean).join(' · '); }
+      td.textContent = nm.dur ? fmtTime(nm.dur) : '';
+      scr.disabled = !nm.seek;
+      mp.classList.toggle('noseek', !nm.seek);
+      if (pp) { pp.innerHTML = iconHtml('lucide:' + (nm.status === 'playing' ? 'pause' : 'play')); pp.disabled = !nm.toggle; }
+      if (prev) prev.disabled = !nm.prev;
+      if (next) next.disabled = !nm.next;
+      if (!dragging) paint();
+      showArtNow();
+    },
+    art(msg) { artMsg = msg; showArtNow(); },
+    destroy() { clearInterval(tick); },
+  };
+}
+
 function createWidget(w, ctx) {
   w.opts = w.opts || {};
   switch (w.type) {
@@ -377,6 +489,7 @@ function createWidget(w, ctx) {
     case 'temps': return tempsWidget(w, ctx);
     case 'sensor': return sensorWidget(w, ctx);
     case 'fps': return fpsWidget(w);
+    case 'media': return mediaWidget(w, ctx);
     case 'clock': return clockWidget(w);
     case 'label': return labelWidget(w);
     case 'graph': return graphWidget(w);
@@ -412,6 +525,7 @@ export function renderLayout(container, set, ctx) {
     items,
     update(s) { items.forEach((i) => i.wd.update(s)); },
     flash(id, ok) { items.forEach((i) => i.wd.flash && i.wd.flash(id, ok)); },
+    art(msg) { items.forEach((i) => i.wd.art && i.wd.art(msg)); },
     destroy() { items.forEach((i) => i.wd.destroy && i.wd.destroy()); container.innerHTML = ''; },
   };
 }

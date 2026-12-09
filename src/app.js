@@ -6,15 +6,17 @@ const { Lhm } = require('./lhm');
 const { Helper } = require('./helper');
 const { Stats } = require('./stats');
 const { Actions } = require('./actions');
+const { Media } = require('./media');
 const { createServer, lanIps } = require('./server');
 const { ensureCert } = require('./tls');
 
 /** Wires everything together. Used by the Electron shell and by the headless CLI/tests. */
-function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions, onSettings } = {}) {
+function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions, media: mediaProvider, onSettings } = {}) {
   const store = new Store(dataDir);
   const lhm = new Lhm(() => store.settings.lhmUrl, () => (process.env.SINUS_NO_HELPER ? '' : 'http://127.0.0.1:8786')); // SINUS_NO_HELPER: tests must not read a real helper
   const helper = new Helper(lhm);
-  const stats = new Stats({ store, lhm });
+  const media = new Media({ provider: mediaProvider });
+  const stats = new Stats({ store, lhm, media });
   const act = actions || new Actions();
   const adminToken = crypto.randomBytes(24).toString('hex');
   let srv = null;
@@ -23,7 +25,7 @@ function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions,
     // devices always connect over HTTPS; plain http is only a fallback if no certificate could be made
     let tls = null;
     try { tls = await ensureCert(dataDir, lanIps()); } catch (e) { console.log('[https] could not create a certificate, using http:', e.message); }
-    srv = createServer({ store, stats, lhm, helper, actions: act, uiDir, adminToken, tls });
+    srv = createServer({ store, stats, lhm, helper, media, actions: act, uiDir, adminToken, tls });
     await srv.listen(store.settings.port);
     lhm.start();
     return srv;
@@ -54,11 +56,11 @@ function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions,
   });
 
   return {
-    store, lhm, helper, stats, adminToken, actions: act,
+    store, lhm, helper, stats, media, adminToken, actions: act,
     listen, restart,
     info: () => srv.info(),
     adminUrl: () => `http://127.0.0.1:${store.settings.port}/app/#${adminToken}`,
-    async close() { lhm.stop(); stats.stopNet(); act.close(); if (srv) await srv.close(); },
+    async close() { lhm.stop(); stats.stopNet(); media.close(); act.close(); if (srv) await srv.close(); },
   };
 }
 

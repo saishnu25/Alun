@@ -28,9 +28,10 @@ function readNvidia() {
 }
 
 class Stats {
-  constructor({ store, lhm }) {
+  constructor({ store, lhm, media }) {
     this.store = store;
     this.lhm = lhm;
+    this.media = media;
     this.prevCpu = os.cpus().map((c) => ({ ...c.times }));
     this.nvidiaMissingUntil = 0;
     this.gpuSource = null;
@@ -88,6 +89,7 @@ class Stats {
 
   async collect(sensorIds) {
     this.lhm.wantFps = this.store.layout.profiles.some((p) => ['landscape', 'portrait'].some((o) => p.layouts[o].widgets.some((w) => w.type === 'fps')));
+    if (this.media) this.media.setWanted(this.store.layout.profiles.some((p) => ['landscape', 'portrait'].some((o) => p.layouts[o].widgets.some((w) => w.type === 'media'))));
     const L = this.lhm.summary || {};
     const c = this.cpuLoad();
     const cpu = {
@@ -119,7 +121,8 @@ class Stats {
       disk: { pct: diskPct, read: L.disk ? L.disk.read : null, write: L.disk ? L.disk.write : null },
       sensors,
       fps: this.lhm.fps,
-      status: { lhm: this.lhm.ok, source: this.lhm.source, gpuSource: this.gpuSource, cpuTemp: cpu.temp != null, fpsSupported: this.lhm.fpsSupported, fpsError: this.lhm.fpsError },
+      media: this.media ? this.media.snapshot() : null,
+      status: { lhm: this.lhm.ok, source: this.lhm.source, gpuSource: this.gpuSource, cpuTemp: cpu.temp != null, fpsSupported: this.lhm.fpsSupported, fpsError: this.lhm.fpsError, mediaSupported: this.media ? this.media.supported : false },
       ts: Date.now(),
     };
   }

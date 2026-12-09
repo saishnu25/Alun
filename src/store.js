@@ -4,7 +4,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { defaultLayout, defaultSettings, makeId } = require('./defaults');
 
-const WIDGET_TYPES = ['cpu', 'gpu', 'graph', 'ram', 'vram', 'net', 'disk', 'temps', 'sensor', 'clock', 'label', 'deck', 'fps'];
+const WIDGET_TYPES = ['cpu', 'gpu', 'graph', 'ram', 'vram', 'net', 'disk', 'temps', 'sensor', 'clock', 'label', 'deck', 'fps', 'media'];
 const ACTION_TYPES = ['hotkey', 'media', 'text', 'url', 'launch', 'command', 'lock'];
 
 const int = (v, lo, hi, d) => {
@@ -50,6 +50,7 @@ function normOpts(type, o) {
     out.unit = str(o.unit, 8);
   }
   if (type === 'clock') { out.hour12 = !!o.hour12; out.seconds = !!o.seconds; out.date = o.date !== false; }
+  if (type === 'media') { out.art = o.art !== false; out.controls = o.controls !== false; }
   if (type === 'label') { out.text = str(o.text, 80); out.size = int(o.size, 1, 6, 3); }
   if (type === 'deck') {
     out.cols = int(o.cols, 1, 10, 4);

@@ -130,8 +130,8 @@ function colorIn(value, fallback, on) {
   return [c, clear];
 }
 
-const TYPE_ICON = { cpu: 'cpu', gpu: 'monitor', graph: 'chart-line', ram: 'memory-stick', vram: 'layers', net: 'network', disk: 'hard-drive', temps: 'thermometer', sensor: 'gauge', clock: 'clock', fps: 'gamepad-2', label: 'type', deck: 'layout-grid' };
-const TILE_LABEL = { temps: 'Temps', sensor: 'Sensor', graph: 'Graph', deck: 'Deck', label: 'Text' };
+const TYPE_ICON = { cpu: 'cpu', gpu: 'monitor', graph: 'chart-line', ram: 'memory-stick', vram: 'layers', net: 'network', disk: 'hard-drive', temps: 'thermometer', sensor: 'gauge', clock: 'clock', fps: 'gamepad-2', media: 'music', label: 'type', deck: 'layout-grid' };
+const TILE_LABEL = { media: 'Media', temps: 'Temps', sensor: 'Sensor', graph: 'Graph', deck: 'Deck', label: 'Text' };
 const ic = (name) => html(`<span class="ico" style="--m:url(/icons/lucide/${name}.svg)"></span>`);
 function stepper(label, value, on, max = 24) {
   const min = 2;
@@ -321,6 +321,7 @@ function addWidget(type) {
   if (type === 'graph') widget.opts.series = ['cpu', 'gpu'];
   if (type === 'sensor') Object.assign(widget.opts, { sensorId: '', decimals: 0, max: 100 });
   if (type === 'clock') Object.assign(widget.opts, { hour12: false, seconds: false, date: true });
+  if (type === 'media') Object.assign(widget.opts, { art: true, controls: true });
   if (type === 'label') Object.assign(widget.opts, { text: 'Label', size: 3 });
   if (type === 'deck') widget.opts = { cols: 4, pages: [{ name: 'Page 1', buttons: [{ label: 'Button', icon: 'lucide:square-mouse-pointer', color: '', confirm: false, action: { type: 'hotkey', keys: '' } }] }] };
   insertWidget(widget);
@@ -487,7 +488,7 @@ function renderProps() {
   const touch = () => { scheduleSave(); renderCanvas(); };
   R.append(el('h4', {}, TYPES[w.type].label));
 
-  if (['cpu', 'gpu', 'ram', 'vram', 'net', 'disk', 'fps', 'sensor'].includes(w.type))
+  if (['cpu', 'gpu', 'ram', 'vram', 'net', 'disk', 'fps', 'sensor', 'media'].includes(w.type))
     R.append(row('Title', textIn(w.opts.title, (v) => { w.opts.title = v; touch(); }, 'default')));
   if (!['deck', 'temps', 'clock', 'label'].includes(w.type))
     R.append(row('Color', ...colorIn(w.opts.color, (S ? S.layout.theme.cpu : '#6ea8fe'), (v) => { if (v) w.opts.color = v; else delete w.opts.color; touch(); })));
@@ -495,6 +496,7 @@ function renderProps() {
   if (w.type === 'graph') for (const sr of ['cpu', 'gpu'])
     R.append(check(sr.toUpperCase() + ' line', (w.opts.series || []).includes(sr), (v) => { const set = new Set(w.opts.series || []); v ? set.add(sr) : set.delete(sr); w.opts.series = [...set]; touch(); }));
   if (w.type === 'clock') R.append(check('12-hour', w.opts.hour12, (v) => { w.opts.hour12 = v; touch(); }), check('Show seconds', w.opts.seconds, (v) => { w.opts.seconds = v; touch(); }), check('Show date', w.opts.date !== false, (v) => { w.opts.date = v; touch(); }));
+  if (w.type === 'media') R.append(check('Show cover art', w.opts.art !== false, (v) => { w.opts.art = v; touch(); }), check('Show play / skip buttons', w.opts.controls !== false, (v) => { w.opts.controls = v; touch(); }));
   if (w.type === 'label') R.append(row('Text', textIn(w.opts.text, (v) => { w.opts.text = v; touch(); })), row('Size', numIn(w.opts.size || 3, 1, 6, (v) => { w.opts.size = v; touch(); })));
   if (w.type === 'sensor') renderSensorProps(R, w, touch);
   if (w.type === 'deck') renderDeckProps(R, w, touch);
@@ -788,14 +790,15 @@ async function renderHelper() {
   box.append(
     el('div', { class: 'help' }, el('span', { class: 'dot ' + (h.running ? 'ok' : 'bad') }), ' ', state),
     el('div', { class: 'help' }, 'Reads CPU temperature, power, fans and more without needing the LibreHardwareMonitor app. Installing asks for administrator approval once (it registers an on-demand task that Sinus starts and stops with itself). Sinus itself stays non-admin.'),
-    h.running && h.pawnio === false ? el('div', { class: 'help warn' }, 'The PawnIO driver is not installed, so CPU temperature and some sensors are unavailable. It is optional. Press Install PawnIO below to add it (one admin prompt; it comes from the official PawnIO source through winget). Some anti-cheat systems dislike it, see DISCLAIMER.md.') : '',
+    // PawnIO is optional: only mention it (as a plain note, not a warning) when it is the reason CPU temperature is missing
+    h.running && h.pawnio === false && !(lastStats && lastStats.status && lastStats.status.cpuTemp) ? el('div', { class: 'help' }, 'Optional: the PawnIO driver is not installed, so CPU temperature and some motherboard sensors are unavailable. Press Install PawnIO below to add it (one admin prompt; it comes from the official PawnIO source through winget). Some anti-cheat systems dislike it, see DISCLAIMER.md.') : '',
     h.running && h.bundledVersion && h.version && h.bundledVersion !== h.version ? el('div', { class: 'help warn' }, `A newer helper (v${h.bundledVersion}) is bundled with Sinus. Press "Repair / update" below (one admin prompt) to use it. The FPS widget needs it.`) : '',
     h.installed && h.insecure ? el('div', { class: 'help warn' }, 'Security update needed: the helper is installed in a folder that other programs on this PC can change, and Windows starts it with administrator rights. Press "Repair / update" below (one admin prompt) to move it to Program Files, where only administrators can change it.') : '',
     h.installed && !h.running ? el('div', { class: 'help warn' }, 'The helper is registered but is not answering yet. It can take up to 20 seconds to start on some laptops. Press Restart helper, then Refresh. If it stays like this' + (h.lastResult ? ` (Windows task result ${h.lastResult >>> 0})` : '') + ', press Repair / update. A log is kept at C:\Program Files\Sinus\Sensors\helper.log. Antivirus or Smart App Control can also block an unsigned helper.') : '',
     !h.bundled ? el('div', { class: 'help warn' }, 'SinusSensors.exe is missing. Run helper\\build-helper.bat once (needs the free .NET 10 SDK), then reopen Sinus. See README.') : '',
     el('div', { class: 'btns' },
       h.bundled ? el('button', { class: 'btn sm', onclick: () => act('install', h.installed ? 'Repairing' : 'Installing') }, h.installed ? 'Repair / update' : 'Install helper') : '',
-      h.running && h.pawnio === false ? el('button', { class: 'btn sm primary', onclick: async () => { if (await askConfirm('Install PawnIO', 'Install the optional PawnIO driver (namazso.PawnIO) through Windows Package Manager? Windows will ask for administrator approval. Some anti-cheat systems dislike kernel drivers.')) act('pawnio', 'Installing PawnIO'); } }, 'Install PawnIO') : '',
+      h.running && h.pawnio === false && !(lastStats && lastStats.status && lastStats.status.cpuTemp) ? el('button', { class: 'btn sm primary', onclick: async () => { if (await askConfirm('Install PawnIO', 'Install the optional PawnIO driver (namazso.PawnIO) through Windows Package Manager? Windows will ask for administrator approval. Some anti-cheat systems dislike kernel drivers.')) act('pawnio', 'Installing PawnIO'); } }, 'Install PawnIO') : '',
       h.installed ? el('button', { class: 'btn sm', onclick: () => act('stop', 'Stopping').then(() => act('start', 'Starting')) }, 'Restart helper') : '',
       h.installed ? el('button', { class: 'btn sm danger', onclick: async () => { if (await askConfirm('Remove helper', 'Remove the sensor helper and its startup task?')) act('remove', 'Removing'); } }, 'Remove') : ''),
     msg,

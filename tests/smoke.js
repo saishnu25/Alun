@@ -10,6 +10,7 @@ process.env.SINUS_NO_HELPER = '1';
 const { createApp } = require('../src/app');
 const { parseCombo } = require('../src/actions');
 const { flatten, summarize } = require('../src/lhm');
+const { friendlyApp, cleanState } = require('../src/media');
 
 const LHM = { Text: 'Sensor', Children: [{ Text: 'DESKTOP', ImageURL: 'images_icon/computer.png', Children: [
   { Text: 'AMD Ryzen 7 7800X3D', ImageURL: 'images_icon/cpu.png', Children: [
@@ -53,6 +54,14 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   assert.strictEqual(sum.net.down, 2 * 1048576); assert.strictEqual(sum.disk.read, 1.5 * 1048576);
   const pump = flat.find((e) => e.name === 'Pump'); assert.ok(pump && pump.value === 2650 && pump.unit === 'RPM');
 
+  // --- unit: media state cleaning
+  assert.strictEqual(friendlyApp('Spotify.exe'), 'Spotify');
+  assert.strictEqual(friendlyApp('Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic'), 'ZuneMusic');
+  assert.strictEqual(cleanState(null), null); assert.strictEqual(cleanState({ title: '', artist: '' }), null);
+  const cs = cleanState({ key: 'k', app: 'chrome.exe', title: 'T', status: 'playing', pos: 999999, dur: 1000, seek: true });
+  assert.strictEqual(cs.pos, 1000, 'position never passes the length'); assert.strictEqual(cs.app, 'Chrome');
+  assert.strictEqual(cleanState({ title: 'T', dur: 0, seek: true }).seek, false, 'no length means no scrubbing');
+
   // --- fake LHM server
   const lhmSrv = http.createServer((q, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(LHM)); });
   await new Promise((r) => lhmSrv.listen(0, '127.0.0.1', r));
@@ -60,7 +69,10 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sinus-'));
   const ran = [];
-  const app = createApp({ dataDir: dir, actions: { run: async (a) => { ran.push(a); if (a.type === 'lock') throw new Error('nope'); }, close() {} } });
+  const mediaCalls = [];
+  const track = { key: 'a|T|A|Al|200', app: 'Spotify.exe', title: 'Song', artist: 'Band', album: 'Album', status: 'playing', pos: 5000, dur: 200000, rate: 1, seek: true, prev: true, next: true, toggle: true };
+  const fakeMedia = { available: true, poll: async () => ({ ...track }), art: async () => 'QUJD', control: async (c) => { mediaCalls.push(['control', c]); }, seek: async (ms) => { mediaCalls.push(['seek', ms]); }, close() {} };
+  const app = createApp({ dataDir: dir, media: fakeMedia, actions: { run: async (a) => { ran.push(a); if (a.type === 'lock') throw new Error('nope'); }, close() {} } });
   app.store.updateSettings({ port: 18765, lhmUrl: `http://127.0.0.1:${lhmPort}/data.json`, pin: '424242' });
   await app.listen();
   const port = 18765;
@@ -117,6 +129,32 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   assert.strictEqual(withSensor.sensors['DESKTOP / Cooler Master AIO / Fans / Pump'].v, 2650);
   const sensors = await (await fetch(base + '/api/sensors', { headers: admin })).json();
   assert.ok(sensors.ok && sensors.sensors.some((s) => s.name === 'Pump'));
+
+  // media player: nothing is read until a Media player widget exists; then devices get what is playing, the cover once, and can seek / skip
+  assert.strictEqual(withSensor.media, null, 'no media widget, no media reading');
+  assert.strictEqual(app.media.wanted, false);
+  full.profiles[0].layouts.landscape.widgets.push({ id: 'mp1', type: 'media', x: 6, y: 0, w: 6, h: 3, opts: { art: false } });
+  await fetch(base + '/api/layout', { method: 'PUT', headers: { ...admin, 'Content-Type': 'application/json' }, body: JSON.stringify(full) });
+  const playing = await until(() => device.msgs.filter((m) => m.t === 'stats').reverse().find((m) => m.media), 8000);
+  assert.strictEqual(playing.media.title, 'Song'); assert.strictEqual(playing.media.app, 'Spotify'); assert.strictEqual(playing.media.dur, 200000);
+  const cover = await until(() => device.msgs.find((m) => m.t === 'media-art' && m.art));
+  assert.strictEqual(cover.key, track.key); assert.strictEqual(cover.art, 'data:image/jpeg;base64,QUJD');
+  await wait(2500);
+  assert.strictEqual(device.msgs.filter((m) => m.t === 'media-art' && m.art).length, 1, 'cover art is sent once per track, not every second');
+  // media widget options are saved as given (art off, controls default on)
+  const savedMedia = (await (await fetch(base + '/api/state', { headers: admin })).json()).layout.profiles[0].layouts.landscape.widgets.find((w) => w.id === 'mp1');
+  assert.deepStrictEqual(savedMedia.opts, { art: false, controls: true });
+  device.ws.send(JSON.stringify({ t: 'media', cmd: 'toggle' }));
+  device.ws.send(JSON.stringify({ t: 'media', cmd: 'seek', ms: 60000 }));
+  device.ws.send(JSON.stringify({ t: 'media', cmd: 'seek', ms: -5 }));
+  device.ws.send(JSON.stringify({ t: 'media', cmd: 'seek', ms: 'soon' }));
+  device.ws.send(JSON.stringify({ t: 'media', cmd: 'format-c' }));
+  await until(() => mediaCalls.length >= 2);
+  await wait(300);
+  assert.deepStrictEqual(mediaCalls, [['control', 'toggle'], ['seek', 60000]], 'only valid commands reach the player');
+  device.ws.send(JSON.stringify({ t: 'media', cmd: 'seek', ms: 9e9 }));
+  await until(() => mediaCalls.length >= 3);
+  assert.deepStrictEqual(mediaCalls[2], ['seek', 200000], 'seeking past the end stops at the end');
 
   // validation clamps garbage
   const junk = { profiles: [{ id: 'x', name: 'J', layouts: { landscape: { cols: 999, rows: -3, widgets: [{ type: 'cpu', x: 50, y: 50, w: 50, h: 50 }, { type: 'evil' }] } } }] };

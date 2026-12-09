@@ -5,6 +5,7 @@ accounts, no telemetry and no advertising.
 
 What stays on your own network and PC:
 - Your layouts and settings are stored in `%APPDATA%\Sinus\config` on your PC.
+- If you add a Media player widget, the title, artist, album, cover art and position of what is playing on your PC go to the devices you connect, the same way, and are never stored or sent anywhere else.
 - The hardware readings (CPU, GPU, RAM, temperatures, FPS and so on) go from your PC to the devices you connect,
   over your local Wi-Fi, protected by the PIN. They are not sent anywhere else.
 

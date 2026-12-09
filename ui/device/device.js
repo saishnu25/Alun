@@ -13,6 +13,7 @@ let profileId = null;
 let orient = null;
 let view = null;
 let lastStats = null;
+let lastArt = null;        // cover art of what is playing (sent once per track)
 const units = { temp: 'C' };
 
 const setOnline = (on) => $('#dot').classList.toggle('on', on);
@@ -34,6 +35,7 @@ function connect() {
     if (ws !== sock) return;
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.t === 'stats') { lastStats = m; pushHistory(m); view && view.update(m); }
+    else if (m.t === 'media-art') { lastArt = m; view && view.art(m); }
     else if (m.t === 'layout') onLayout(m);
     else if (m.t === 'hello') { setOnline(true); $('#host').textContent = m.host; $('#login').hidden = true; }
     else if (m.t === 'ack') { if (view) view.flash(m.id, m.ok); if (!m.ok) toast(m.err || 'Action failed'); }
@@ -81,6 +83,7 @@ function render() {
   if (view) view.destroy();
   view = renderLayout($('#stage'), set, {
     units,
+    media: (cmd) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'media', ...cmd })); },
     // returns false when nothing could be sent, so the key shows red straight away instead of waiting for an answer
     press: (id) => {
       if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ t: 'press', id })); return true; }
@@ -88,6 +91,7 @@ function render() {
     },
   });
   if (lastStats) view.update(lastStats);
+  if (lastArt) view.art(lastArt);
 }
 
 let rz;

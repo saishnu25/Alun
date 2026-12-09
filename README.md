@@ -11,7 +11,8 @@ You design the whole screen yourself in a built-in drag-and-drop editor.
 ## Features
 
 - **Live stats:** CPU and GPU load, temperature, clock and power; RAM and VRAM; network and disk speed; load graph;
-  any sensor your hardware exposes.
+  any sensor your hardware exposes. The load graph shows the current CPU and GPU percentage next to its legend and on its gridlines.
+- **Media player:** shows what is playing on the PC (Spotify, YouTube in a browser, most music and video players), with cover art, a scrubber you can drag to jump through the track, and previous / play-pause / next buttons.
 - **FPS widget:** frame rate of the game you're in, with 1% low and frame time.
 - **Button deck:** pages of buttons that send hotkeys and media keys, open apps, websites or files, type text, or run
   commands. Lock, sleep, hibernate, restart and shut down are included (with optional confirmation). On a touch
@@ -75,6 +76,16 @@ working. Some anti-cheat systems dislike kernel drivers; see [DISCLAIMER.md](DIS
 Add **FPS** from the widget list. The sensor helper counts frames from Windows' own graphics events (the same
 technique as Intel PresentMon), so no extra app is needed. It works for DirectX games; Vulkan and some
 fullscreen-exclusive games may not be counted. It reads nothing from the game itself.
+
+## Media player
+
+Add **Media player** from the widget list. It shows the title, artist, album and cover of whatever Windows
+considers the current media session (the same source as the volume pop-up), and keeps the position moving on the device.
+Drag the bar to jump to a point in the track, or use the previous / play-pause / next buttons. In the editor you can turn the cover art and the buttons off.
+
+- It needs Windows 10 or 11 and works with any player that reports to Windows' media controls. Players that don't report a track length (some live streams) show the bar without a draggable handle.
+- Sinus only reads this while a Media player widget is on a layout and a device or the Sinus window is open. It uses a small PowerShell process, no admin rights and no extra install.
+- If two players are active, the one that is actually playing is shown.
 
 ## First-time tour
 

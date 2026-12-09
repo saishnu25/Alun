@@ -43,7 +43,7 @@ function lanIps() {
   return pick.sort((x, y) => rank(x.ip) - rank(y.ip)).map((x) => x.ip);
 }
 
-function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, tls = null }) {
+function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminToken, tls = null }) {
   const clients = new Set();
   const fails = new Map(); // ip -> {n, until}
   let pending = 0;        // sockets still waiting to log in
@@ -68,12 +68,18 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
       try {
         const s = await stats.collect(sensorIds(store.layout));
         s.status.devices = [...clients].filter((c) => c.role === 'device').length;
-        clients.forEach((c) => send(c.ws, s));
+        const art = media ? media.artMessage() : null;
+        clients.forEach((c) => {
+          send(c.ws, s);
+          // cover art travels once per track, not with every stats message
+          if (art && s.media && c.artV !== art.v) { c.artV = art.v; send(c.ws, art.msg); }
+        });
       } catch (e) { console.log('[stats]', e.message); }
       await new Promise((r) => { timer = setTimeout(r, Math.max(100, store.settings.interval - (Date.now() - t0))); });
     }
     running = false;
     stats.stopNet();
+    if (media) media.setWanted(false);
   }
   const ensureLoop = () => { if (clients.size && !running) { stats.startNet(); tick(); } };
 
@@ -282,6 +288,7 @@ function createServer({ store, stats, lhm, helper, actions, uiDir, adminToken, t
 
     ws.on('message', async (raw) => {
       let m; try { m = JSON.parse(raw.toString()); } catch { return; }
+      if (m.t === 'media') { if (media) media.command(m).catch(() => {}); return; }
       if (m.t === 'press') {
         const action = findAction(store.layout, m.id);
         if (!action) return send(ws, { t: 'ack', id: m.id, ok: false, err: 'unknown button' });
