@@ -3,7 +3,7 @@ const assert = require('assert');
 const http = require('http');
 const { Lhm, flattenHelper, summarize } = require('../src/lhm');
 
-const payload = { app: 'SinusSensors', version: '1.1.2', admin: true, pawnio: true, sensors: [
+const payload = { app: 'AlunSensors', version: '1.1.2', admin: true, pawnio: true, sensors: [
   { hw: 'AMD Ryzen 7 7800X3D', hwType: 'Cpu', type: 'Temperature', name: 'Core (Tctl/Tdie)', value: 58.5, unit: '°C' },
   { hw: 'AMD Ryzen 7 7800X3D', hwType: 'Cpu', type: 'Power', name: 'Package', value: 61.2, unit: 'W' },
   { hw: 'AMD Ryzen 7 7800X3D', hwType: 'Cpu', type: 'Clock', name: 'Core #1', value: 4800, unit: 'MHz' },

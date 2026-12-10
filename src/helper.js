@@ -1,8 +1,8 @@
 'use strict';
-/* Controls the built-in sensor helper (SinusSensors.exe, built on LibreHardwareMonitorLib, MPL-2.0).
+/* Controls the built-in sensor helper (AlunSensors.exe, built on LibreHardwareMonitorLib, MPL-2.0).
    Reading CPU temperatures etc. needs administrator rights, so the helper is installed ONCE as a
    Windows scheduled task that runs "with highest privileges" (on demand). Approving that one UAC prompt
-   is the only time admin is needed; afterwards Sinus itself stays a normal, non-admin app.
+   is the only time admin is needed; afterwards Alun itself stays a normal, non-admin app.
 
    Security: the task starts the helper as administrator without asking, so the helper must live where only
    administrators can change it (Program Files). Older versions put it in %LOCALAPPDATA%, where any program
@@ -13,12 +13,16 @@ const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 
-const TASK = 'SinusSensors';
-const EXE = 'SinusSensors.exe';
-const LEGACY_TASK = 'ZeroSensors'; // the app was called Zero before it was called Sinus
+const TASK = 'AlunSensors';
+const EXE = 'AlunSensors.exe';
+// Earlier names of the helper's task: the app was Zero, then Sinus, before it was Alun. Installs under an old name keep
+// working until the helper is updated from Settings, which replaces them.
+const LEGACY_TASKS = ['SinusSensors', 'ZeroSensors'];
+const LEGACY_EXES = ['SinusSensors', 'ZeroSensors'];
 
 const isWin = process.platform === 'win32';
-const installDir = () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Sinus', 'Sensors');
+const installDir = () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Alun', 'Sensors');
+const legacyInstallDir = () => path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Sinus', 'Sensors'); // admin-only too
 
 function bundledExe() {
   const c = [
@@ -42,15 +46,18 @@ const q = (s) => `'${String(s).replace(/'/g, "''")}'`; // PowerShell single-quot
 
 // Old helper locations, writable by the user: cleaned up on install and remove.
 const CLEAN_OLD_PS = `
-Stop-ScheduledTask -TaskName '${LEGACY_TASK}' -ErrorAction SilentlyContinue
-Unregister-ScheduledTask -TaskName '${LEGACY_TASK}' -Confirm:$false -ErrorAction SilentlyContinue
-Get-Process -Name '${LEGACY_TASK}' -ErrorAction SilentlyContinue | Stop-Process -Force
+foreach ($t in @(${LEGACY_TASKS.map(q).join(',')})) {
+  Stop-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue
+}
 Stop-ScheduledTask -TaskName '${TASK}' -ErrorAction SilentlyContinue
-Get-Process -Name 'SinusSensors' -ErrorAction SilentlyContinue | Stop-Process -Force
+foreach ($n in @('${TASK}', ${LEGACY_EXES.map(q).join(',')})) { Get-Process -Name $n -ErrorAction SilentlyContinue | Stop-Process -Force }
 Start-Sleep -Milliseconds 400
-foreach ($old in @((Join-Path $env:LOCALAPPDATA 'Zero\\sensors'), (Join-Path $env:LOCALAPPDATA 'Sinus\\sensors'))) {
+foreach ($old in @((Join-Path $env:LOCALAPPDATA 'Zero\\sensors'), (Join-Path $env:LOCALAPPDATA 'Sinus\\sensors'), ${q(legacyInstallDir())})) {
   if (Test-Path -LiteralPath $old) { Remove-Item -Recurse -Force -LiteralPath $old -ErrorAction SilentlyContinue }
 }
+$oldParent = ${q(path.dirname(legacyInstallDir()))}
+if ((Test-Path -LiteralPath $oldParent) -and -not (Get-ChildItem -LiteralPath $oldParent -Force)) { Remove-Item -Force -LiteralPath $oldParent -ErrorAction SilentlyContinue }
 `;
 
 const installScript = ({ src, dir, user, notices }) => `
@@ -122,12 +129,12 @@ class Helper {
 
   async status() {
     if (!isWin) return { supported: false };
-    let exe = await taskExe(TASK);
-    if (exe === null) exe = await taskExe(LEGACY_TASK); // pre-rename install: still works until updated
+    let exe = await taskExe(TASK), taskName = TASK;
+    for (const t of LEGACY_TASKS) { if (exe !== null) break; exe = await taskExe(t); taskName = t; } // pre-rename install: still works until updated
     const installed = exe !== null;
-    const safeDir = installDir().toLowerCase() + path.sep;
+    const safeDirs = [installDir(), legacyInstallDir()].map((d) => d.toLowerCase() + path.sep);
     const h = this.lhm.helper;
-    const task = installed && !h ? await taskInfo(TASK) : null; // why it is not running, for the Settings page
+    const task = installed && !h ? await taskInfo(taskName) : null; // why it is not running, for the Settings page
     return {
       taskState: task ? task.state : null,
       lastResult: task ? task.lastResult : null,
@@ -136,7 +143,7 @@ class Helper {
       bundledVersion: bundledVersion(),
       installed,
       // installed somewhere a normal program could change: needs "Repair / update"
-      insecure: installed && !String(exe).toLowerCase().startsWith(safeDir),
+      insecure: installed && !safeDirs.some((d) => String(exe).toLowerCase().startsWith(d)),
       running: !!h,
       admin: h ? h.admin : null,
       pawnio: h ? h.pawnio : null,
@@ -158,7 +165,7 @@ class Helper {
   async install() {
     if (!isWin) throw new Error('Windows only');
     const src = bundledExe();
-    if (!src) throw new Error('SinusSensors.exe has not been built yet. Run helper\\build-helper.bat first (see README).');
+    if (!src) throw new Error('AlunSensors.exe has not been built yet. Run helper\\build-helper.bat first (see README).');
     const user = `${process.env.USERDOMAIN || ''}\\${process.env.USERNAME || os.userInfo().username}`.replace(/^\\/, '');
     const r = await elevated(installScript({ src, dir: installDir(), user, notices: path.dirname(src) }));
     if (r.code === 1223) throw new Error('Cancelled: administrator approval is needed once to read hardware sensors.');
@@ -187,11 +194,11 @@ class Helper {
   }
 
   async start() {
-    if ((await run('schtasks.exe', ['/Run', '/TN', TASK])).code === 0) return true;
-    return (await run('schtasks.exe', ['/Run', '/TN', LEGACY_TASK])).code === 0;
+    for (const t of [TASK, ...LEGACY_TASKS]) { if ((await run('schtasks.exe', ['/Run', '/TN', t])).code === 0) return true; }
+    return false;
   }
 
-  /** Called when Sinus opens: start the helper, and if it still isn't answering (slow laptop, task not yet ready), try once more. */
+  /** Called when Alun opens: start the helper, and if it still isn't answering (slow laptop, task not yet ready), try once more. */
   async startAndVerify() {
     if (!isWin) return false;
     if (!(await this.start())) return false; // not installed
@@ -200,9 +207,9 @@ class Helper {
     return this.waitRunning(20000);
   }
   async stop() {
-    const a = (await run('schtasks.exe', ['/End', '/TN', TASK])).code === 0;
-    const b = (await run('schtasks.exe', ['/End', '/TN', LEGACY_TASK])).code === 0;
-    return a || b;
+    let any = false;
+    for (const t of [TASK, ...LEGACY_TASKS]) { if ((await run('schtasks.exe', ['/End', '/TN', t])).code === 0) any = true; }
+    return any;
   }
 }
 

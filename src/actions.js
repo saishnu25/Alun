@@ -47,7 +47,7 @@ class Actions {
     if (this.proc) return;
     if (!IS_WIN) throw new Error('Key presses are only supported on Windows');
     if (!this.scriptPath) {
-      this.scriptPath = path.join(os.tmpdir(), 'sinus-keys.ps1');
+      this.scriptPath = path.join(os.tmpdir(), 'alun-keys.ps1');
       fs.writeFileSync(this.scriptPath, fs.readFileSync(path.join(__dirname, 'keys.ps1'), 'utf8'));
     }
     const p = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.scriptPath],
@@ -92,7 +92,7 @@ class Actions {
   /**
    * Start a program and let it go. `hidden`: a console program (cmd.exe, a shell command) that must not flash a window.
    * On Windows a *detached* console program always shows a window, even with windowsHide, so hidden ones are started
-   * as plain children instead; what cmd.exe itself starts (an app, shutdown...) is not tied to Sinus either way.
+   * as plain children instead; what cmd.exe itself starts (an app, shutdown...) is not tied to Alun either way.
    */
   _detached(cmd, args, opts = {}) {
     const { hidden, ...rest } = opts;

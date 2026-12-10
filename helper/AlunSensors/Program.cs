@@ -1,4 +1,4 @@
-// SinusSensors: tiny hardware-sensor helper for the Sinus app.
+// AlunSensors: tiny hardware-sensor helper for the Alun app.
 // Reads sensors with LibreHardwareMonitorLib (MPL-2.0, https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
 // and serves them as JSON on http://127.0.0.1:8786/sensors (this PC only).
 // Sensors are only read while something is asking for them, so it is idle otherwise.
@@ -11,8 +11,8 @@ using System.Text.Json;
 using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
 
-const string AppName = "SinusSensors";
-const string Version = "1.1.2";
+const string AppName = "AlunSensors";
+const string Version = "1.1.3";
 const int Port = 8786;
 
 // Anything that goes wrong is written next to the exe (Program Files: only administrators can change it), so a
@@ -30,7 +30,7 @@ void Log(string msg)
 AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("unhandled: " + e.ExceptionObject);
 TaskScheduler.UnobservedTaskException += (_, e) => { Log("task: " + e.Exception); e.SetObserved(); };
 
-using var mutex = new Mutex(true, "Global\\SinusSensorsHelper", out bool first);
+using var mutex = new Mutex(true, "Global\\AlunSensorsHelper", out bool first);
 if (!first) return; // already running
 Log($"starting v{Version}");
 
@@ -47,7 +47,7 @@ var computer = new Computer
     IsStorageEnabled = true,
 };
 // Hardware is opened in the background: on some laptops this takes many seconds (or hangs on a driver), and the
-// web endpoint must answer meanwhile so Sinus can see that the helper is alive.
+// web endpoint must answer meanwhile so Alun can see that the helper is alive.
 var gate = new object();
 bool hwReady = false;
 new Thread(() =>
@@ -55,7 +55,7 @@ new Thread(() =>
     try { lock (gate) { computer.Open(); } Log("hardware opened"); }
     catch (Exception ex) { Log("computer.Open failed: " + ex.Message); /* keep going: some hardware groups may fail without driver/admin */ }
     hwReady = true;
-}) { IsBackground = true, Name = "SinusHwOpen" }.Start();
+}) { IsBackground = true, Name = "AlunHwOpen" }.Start();
 
 bool isAdmin = false;
 try

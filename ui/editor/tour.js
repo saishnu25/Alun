@@ -2,7 +2,7 @@
 // Steps may switch tabs. The caller supplies callbacks so this file stays free of editor state.
 
 const STEPS = [
-  { title: 'Welcome to Sinus', text: 'Sinus turns your phone, tablet or any smart device into a live PC dashboard and a button deck. This 1-minute tour shows where everything is. You can skip it any time and replay it from Settings.' },
+  { title: 'Welcome to Alun', text: 'Alun turns your phone, tablet or any smart device into a live PC dashboard and a button deck. This 1-minute tour shows where everything is. You can skip it any time and replay it from Settings.' },
   { tab: 'layout', target: '#left', side: 'right', title: 'Profiles and layout', text: 'A profile is a complete screen. Make several (gaming, work, streaming), pick which one is your Favorite (the one your device opens on), choose Landscape or Portrait, and set the grid size. Add widgets such as CPU, GPU, graphs, clock or a button deck from the list below.' },
   { tab: 'layout', target: '#frame', side: 'left', title: 'Your device screen', text: 'This is a live preview of the device. Drag a widget to move it, drag a corner to resize it, press Delete to remove it and use the arrow keys to nudge it. Everything saves automatically.' },
   { tab: 'layout', target: '#right', side: 'left', title: 'Widget settings', text: 'Click a widget to edit it here: colours, titles, which sensor to show. For a button deck you also set what each button does: hotkeys, media keys, typing text, opening links or apps.' },

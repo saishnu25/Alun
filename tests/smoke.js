@@ -6,7 +6,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const WebSocket = require('ws');
-process.env.SINUS_NO_HELPER = '1';
+process.env.ALUN_NO_HELPER = '1';
 const { createApp } = require('../src/app');
 const { parseCombo } = require('../src/actions');
 const { flatten, summarize } = require('../src/lhm');
@@ -67,7 +67,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   await new Promise((r) => lhmSrv.listen(0, '127.0.0.1', r));
   const lhmPort = lhmSrv.address().port;
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sinus-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alun-'));
   const ran = [];
   const mediaCalls = [];
   const track = { key: 'a|T|A|Al|200', app: 'Spotify.exe', title: 'Song', artist: 'Band', album: 'Album', status: 'playing', pos: 5000, dur: 200000, rate: 1, seek: true, prev: true, next: true, toggle: true };

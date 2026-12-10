@@ -22,7 +22,7 @@ async function ensureCert(dir, ips) {
   const host = os.hostname();
   const now = new Date();
   const expires = new Date(now.getTime() + DAYS * 864e5);
-  const pems = await generate([{ name: 'commonName', value: 'Sinus' }], {
+  const pems = await generate([{ name: 'commonName', value: 'Alun' }], {
     notBeforeDate: new Date(now.getTime() - 864e5), notAfterDate: expires, keySize: 2048, algorithm: 'sha256',
     extensions: [
       { name: 'basicConstraints', cA: false },

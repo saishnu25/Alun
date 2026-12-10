@@ -110,7 +110,7 @@ function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminT
   }
 
   /* The Home Screen icon. A phone downloads it in a separate step that does NOT inherit the "continue anyway" you gave
-     Sinus's self-made certificate, so with HTTPS the download fails and the shortcut gets no logo. The icons are tiny, so
+     Alun's self-made certificate, so with HTTPS the download fails and the shortcut gets no logo. The icons are tiny, so
      they are written straight into the page and the manifest as data: addresses, and nothing has to be downloaded. */
   const deviceIndex = path.join(uiDir, 'device', 'index.html'), deviceManifest = path.join(uiDir, 'device', 'manifest.webmanifest');
   const iconUris = {};

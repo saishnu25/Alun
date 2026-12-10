@@ -1,6 +1,6 @@
 node_modules/
 dist/
 helper/bin/
-helper/SinusSensors/bin/
-helper/SinusSensors/obj/
+helper/AlunSensors/bin/
+helper/AlunSensors/obj/
 *.log

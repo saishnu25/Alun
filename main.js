@@ -10,6 +10,7 @@ const asset = (f) => path.join(__dirname, 'assets', f);
 
 function applyLogin(enabled) {
   try {
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: false, name: 'Sinus' }); // the startup entry the app had before it was renamed
     app.setLoginItemSettings({
       openAtLogin: !!enabled,
       path: process.execPath,
@@ -21,7 +22,7 @@ function applyLogin(enabled) {
 // only the editor window (served from this PC) may use these
 const fromEditor = (e) => !!(core && e.senderFrame && String(e.senderFrame.url).startsWith(`http://127.0.0.1:${core.info().port}/`));
 
-ipcMain.handle('sinus:pick-file', async (e) => {
+ipcMain.handle('alun:pick-file', async (e) => {
   if (!fromEditor(e)) return null;
   const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
     title: 'Choose an app or file to launch',
@@ -37,7 +38,7 @@ let updater = null, updateReady = null;
 const upd = { state: 'dev', version: app.getVersion(), latest: null, percent: 0, error: '' };
 function setUpd(patch) {
   Object.assign(upd, patch);
-  if (win && !win.isDestroyed()) win.webContents.send('sinus:update-state', upd);
+  if (win && !win.isDestroyed()) win.webContents.send('alun:update-state', upd);
   if (tray) buildTray();
 }
 const errText = (e) => String((e && e.message) || e).split('\n')[0].slice(0, 200);
@@ -49,9 +50,9 @@ function checkNow() {
     if (upd.state === 'checking') setUpd({ state: 'uptodate', latest: (r && r.updateInfo && r.updateInfo.version) || app.getVersion() });
   }).catch((e) => setUpd({ state: 'error', error: errText(e) }));
 }
-ipcMain.handle('sinus:update-get', (e) => (fromEditor(e) ? upd : null));
-ipcMain.handle('sinus:update-check', (e) => { if (fromEditor(e)) checkNow(); return upd; });
-ipcMain.handle('sinus:update-install', (e) => { if (fromEditor(e) && updater && upd.state === 'ready') updater.quitAndInstall(); });
+ipcMain.handle('alun:update-get', (e) => (fromEditor(e) ? upd : null));
+ipcMain.handle('alun:update-check', (e) => { if (fromEditor(e)) checkNow(); return upd; });
+ipcMain.handle('alun:update-install', (e) => { if (fromEditor(e) && updater && upd.state === 'ready') updater.quitAndInstall(); });
 
 function setupUpdates() {
   if (!app.isPackaged) return;
@@ -69,7 +70,7 @@ function setupUpdates() {
       setUpd({ state: 'ready', latest: info.version, percent: 100 });
       dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, {
         type: 'info', buttons: ['Restart and update', 'Later'], defaultId: 0, cancelId: 1,
-        title: 'Sinus update', message: `Sinus ${info.version} is ready`, detail: 'Restart now to finish updating, or it will install the next time you close Sinus.',
+        title: 'Alun update', message: `Alun ${info.version} is ready`, detail: 'Restart now to finish updating, or it will install the next time you close Alun.',
       }).then((r) => { if (r.response === 0) updater.quitAndInstall(); });
     });
     updater.on('error', (e) => { console.log('updater:', e && e.message); setUpd({ state: 'error', error: errText(e) }); });
@@ -82,7 +83,7 @@ function showWindow() {
   if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
   win = new BrowserWindow({
     width: 1320, height: 840, minWidth: 1000, minHeight: 640,
-    backgroundColor: '#171615', title: 'Sinus', icon: asset('icon.png'), autoHideMenuBar: true,
+    backgroundColor: '#171615', title: 'Alun', icon: asset('icon.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.js') },
   });
   win.setMenu(null);
@@ -99,7 +100,7 @@ function buildTray() {
   }));
   const url = () => (core.info().urls[0] || '');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Sinus', click: showWindow },
+    { label: 'Open Alun', click: showWindow },
     { type: 'separator' },
     { label: 'Device profile', submenu: profiles },
     { label: 'Copy device URL', click: () => clipboard.writeText(url()) },
@@ -108,13 +109,13 @@ function buildTray() {
     ...(app.isPackaged ? [{ label: updateReady ? `Install update ${updateReady} and restart` : 'Check for updates', click: () => {
       if (updateReady && updater) return updater.quitAndInstall();
       checkNow().then(() => {
-        if (upd.state === 'uptodate') dialog.showMessageBox({ type: 'info', title: 'Sinus', message: 'You are up to date.', detail: `Version ${app.getVersion()}` });
-        else if (upd.state === 'error') dialog.showErrorBox('Sinus', `Could not check for updates: ${upd.error}`);
+        if (upd.state === 'uptodate') dialog.showMessageBox({ type: 'info', title: 'Alun', message: 'You are up to date.', detail: `Version ${app.getVersion()}` });
+        else if (upd.state === 'error') dialog.showErrorBox('Alun', `Could not check for updates: ${upd.error}`);
       });
     } }, { type: 'separator' }] : []),
     { label: 'Quit', click: () => app.quit() },
   ]));
-  tray.setToolTip(`Sinus - ${url() || 'starting…'}`);
+  tray.setToolTip(`Alun - ${url() || 'starting…'}`);
 }
 
 async function start() {
@@ -129,17 +130,17 @@ async function start() {
     },
   });
   try { await core.listen(); } catch (e) {
-    dialog.showErrorBox('Sinus', `Could not start the server on port ${core.store.settings.port}: ${e.message}\n\nIs Sinus already running, or is another program using that port?`);
+    dialog.showErrorBox('Alun', `Could not start the server on port ${core.store.settings.port}: ${e.message}\n\nIs Alun already running, or is another program using that port?`);
     app.exit(1); return;
   }
   applyLogin(core.store.settings.startWithWindows);
   setupUpdates();
-  core.helper.startAndVerify().catch(() => {}); // sensor helper runs only while Sinus runs
+  core.helper.startAndVerify().catch(() => {}); // sensor helper runs only while Alun runs
   tray = new Tray(nativeImage.createFromPath(asset('tray.png')));
   tray.on('click', showWindow);
   buildTray();
   core.store.on('layout', () => tray && buildTray());
-  if (process.env.SINUS_DEBUG) console.log('ADMIN', core.adminUrl(), 'PIN', core.store.settings.pin);
+  if (process.env.ALUN_DEBUG) console.log('ADMIN', core.adminUrl(), 'PIN', core.store.settings.pin);
   if (!startHidden) showWindow();
 }
 
@@ -151,7 +152,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     if (quitting) return;
     quitting = true;
-    // Sinus owns everything it started: stop the server, key helper and sensor helper...
+    // Alun owns everything it started: stop the server, key helper and sensor helper...
     try { if (core) core.close(); } catch {}
     if (tray) { try { tray.destroy(); } catch {} tray = null; }
     // ...stop the sensor helper (no admin prompt needed) and, a few seconds later, force-kill this process tree if

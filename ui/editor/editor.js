@@ -584,7 +584,7 @@ function renderDeckProps(R, w, touch) {
   } else if (a.type === 'media') { if (!a.key) a.key = 'play_pause'; card.append(row('Key', selectIn(MEDIA, a.key, (v) => { a.key = v; save(); }))); }
   else if (a.type === 'text') card.append(row('Text', textIn(a.text, (v) => { a.text = v; save(); })));
   else if (a.type === 'url') card.append(row('URL', textIn(a.url, (v) => { a.url = v; save(); }, 'https://…')));
-  else if (a.type === 'launch') card.append(row('Path', textIn(a.target, (v) => { a.target = v; save(); }, 'C:\\Program Files\\App\\app.exe'), window.sinusNative ? el('button', { class: 'btn sm', title: 'Choose a file', onclick: async () => { const p = await window.sinusNative.pickFile(); if (!p) return; a.target = p; if (!b.label || b.label === 'Button') b.label = p.split(/[\\/]/).pop().replace(/\.[^.]+$/, ''); rerender(); } }, 'Browse…') : null), row('Args', textIn(joinArgs(a.args), (v) => { a.args = splitArgs(v); save(); }, 'optional')));
+  else if (a.type === 'launch') card.append(row('Path', textIn(a.target, (v) => { a.target = v; save(); }, 'C:\\Program Files\\App\\app.exe'), window.alunNative ? el('button', { class: 'btn sm', title: 'Choose a file', onclick: async () => { const p = await window.alunNative.pickFile(); if (!p) return; a.target = p; if (!b.label || b.label === 'Button') b.label = p.split(/[\\/]/).pop().replace(/\.[^.]+$/, ''); rerender(); } }, 'Browse…') : null), row('Args', textIn(joinArgs(a.args), (v) => { a.args = splitArgs(v); save(); }, 'optional')));
   else if (a.type === 'command') card.append(row('Command', textIn(a.cmd, (v) => { a.cmd = v; save(); }, 'shutdown /s /t 5')));
   const result = el('span', { class: 'small' });
   card.append(el('div', { class: 'btns' },
@@ -683,9 +683,9 @@ function renderSettings() {
     el('div', { class: 'sec' }, el('h3', {}, 'General'),
       row('Temperature', selectIn([['C', '°C'], ['F', '°F']], st.tempUnit, (v) => { saveSettings({ tempUnit: v }, true); units.temp = v; renderCanvas(); })),
       row('Update rate', selectIn([[500, 'Fast (0.5 s)'], [1000, 'Normal (1 s)'], [2000, 'Relaxed (2 s)']], st.interval, (v) => saveSettings({ interval: +v }, true))),
-      check('Start Sinus when Windows starts', st.startWithWindows, (v) => saveSettings({ startWithWindows: v }, true)),
+      check('Start Alun when Windows starts', st.startWithWindows, (v) => saveSettings({ startWithWindows: v }, true)),
       check('Keep running in the tray when I close the window', st.closeToTray, (v) => saveSettings({ closeToTray: v }, true)),
-      el('div', { class: 'help' }, 'Off (default): closing the window quits Sinus completely. The device only works while Sinus is running. Tray → Quit always exits everything.'),
+      el('div', { class: 'help' }, 'Off (default): closing the window quits Alun completely. The device only works while Alun is running. Tray → Quit always exits everything.'),
       check('Icons only in the top bar (hover an icon to see its name)', st.compactTabs, (v) => { saveSettings({ compactTabs: v }, true); applyTabsMode(); }),
     ),
     el('div', { class: 'sec' }, el('h3', {}, 'Appearance'),
@@ -698,8 +698,8 @@ function renderSettings() {
       portRow(st),
       el('div', { class: 'help' }, 'Type a port (or press the dice for a random one), then Apply. The server restarts and the app reopens here; re-add the device shortcut afterwards.'),
       el('div', { class: 'help' + (S.info && !S.info.https ? ' warn' : '') }, S.info && !S.info.https
-        ? 'HTTPS could not start on this PC, so devices are using plain http for now. Restart Sinus to try again.'
-        : 'Devices always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Sinus makes its own certificate, so the first time, your device shows a "not private / not secure" warning: choose Advanced (on iPhone: Show Details), then continue to the address.'),
+        ? 'HTTPS could not start on this PC, so devices are using plain http for now. Restart Alun to try again.'
+        : 'Devices always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Alun makes its own certificate, so the first time, your device shows a "not private / not secure" warning: choose Advanced (on iPhone: Show Details), then continue to the address.'),
       row('LibreHardwareMonitor URL (fallback)', textIn(st.lhmUrl, (v) => saveSettings({ lhmUrl: v }), 'http://localhost:8085/data.json')),
       el('div', { class: 'help' }, 'Only used if the built-in sensor helper is not running. You can ignore this.'),
     ),
@@ -707,11 +707,11 @@ function renderSettings() {
     el('div', { class: 'sec', id: 'updates-sec' }, el('h3', {}, 'Updates')),
     el('div', { class: 'sec' }, el('h3', {}, 'Backup'),
       el('div', { class: 'btns' },
-        el('button', { class: 'btn', onclick: () => { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(S.layout, null, 2)], { type: 'application/json' })), download: 'sinus-layout.json' }); a.click(); } }, 'Export layout'),
+        el('button', { class: 'btn', onclick: () => { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(S.layout, null, 2)], { type: 'application/json' })), download: 'alun-layout.json' }); a.click(); } }, 'Export layout'),
         el('label', { class: 'btn' }, 'Import layout', el('input', { type: 'file', accept: '.json', style: 'display:none', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { const next = await api('PUT', '/api/layout', JSON.parse(await f.text())); if (!next || !next.profiles) throw new Error('bad'); S.layout = next; noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); setSaved('Imported ✓'); } catch { setSaved('Import failed'); } } })),
         el('button', { class: 'btn danger', onclick: async () => { if (!(await askConfirm('Reset layout', 'Replace ALL profiles, layouts and buttons with the defaults?'))) return; S.layout = await api('POST', '/api/reset-layout'); noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); } }, 'Reset to defaults'))),
     el('div', { class: 'sec' }, el('h3', {}, 'About'),
-      el('div', { class: 'help' }, `Sinus${S.version ? ' v' + S.version : ''}: a side-screen dashboard and button deck for your PC.`),
+      el('div', { class: 'help' }, `Alun${S.version ? ' v' + S.version : ''}: a side-screen dashboard and button deck for your PC.`),
       el('div', { class: 'help' }, 'Hardware sensors use LibreHardwareMonitorLib (MPL-2.0). Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.'),
       el('div', { class: 'btns' },
         el('a', { class: 'btn sm', href: 'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor', target: '_blank', rel: 'noreferrer' }, 'LibreHardwareMonitor source'),
@@ -726,18 +726,18 @@ function renderSettings() {
 
 /* ---------- updates ---------- */
 let updState = null, updHooked = false;
-const sn = () => window.sinusNative && window.sinusNative.updates;
+const sn = () => window.alunNative && window.alunNative.updates;
 async function renderUpdates() {
   const box = $('#updates-sec'); if (!box) return;
   const u = sn();
   const keep = box.firstChild; box.innerHTML = ''; box.append(keep);
-  const ver = `Sinus v${S.version || '?'}`;
-  if (!u) { box.append(el('div', { class: 'help' }, ver), el('div', { class: 'help' }, 'Updates are managed in the Sinus desktop app. Open this page from the app to check for updates.')); return; }
+  const ver = `Alun v${S.version || '?'}`;
+  if (!u) { box.append(el('div', { class: 'help' }, ver), el('div', { class: 'help' }, 'Updates are managed in the Alun desktop app. Open this page from the app to check for updates.')); return; }
   if (!updHooked) { updHooked = true; u.onState((s) => { updState = s; if ($('#updates-sec')) renderUpdates(); }); }
   if (!updState) updState = await u.get();
   const s = updState || { state: 'dev' };
   const line = {
-    dev: 'Running from source: update by pulling the latest files from GitHub and starting Sinus again. The installed app (setup .exe) updates itself.',
+    dev: 'Running from source: update by pulling the latest files from GitHub and starting Alun again. The installed app (setup .exe) updates itself.',
     idle: 'Not checked yet this session.',
     checking: 'Checking for updates\u2026',
     uptodate: `You are on the latest version${s.latest ? ' (v' + s.latest + ')' : ''}.`,
@@ -752,7 +752,7 @@ async function renderUpdates() {
     el('div', { class: 'btns' },
       s.state === 'ready' ? el('button', { class: 'btn primary', onclick: () => u.install() }, 'Restart and update') : '',
       el('button', { class: 'btn', disabled: s.state === 'dev' || s.state === 'checking' || s.state === 'downloading' || s.state === 'ready', onclick: () => u.check() }, ic('refresh-cw'), 'Check for updates')),
-    el('div', { class: 'help' }, 'Sinus also checks by itself every few hours. Your layouts and settings are never touched by an update.'),
+    el('div', { class: 'help' }, 'Alun also checks by itself every few hours. Your layouts and settings are never touched by an update.'),
   );
 }
 
@@ -794,14 +794,14 @@ async function renderHelper() {
     : h.installed ? (waiting ? 'Starting…' : 'Installed but not running') : h.bundled ? 'Not installed yet' : 'Helper not built yet';
   box.append(
     el('div', { class: 'help' }, el('span', { class: 'dot ' + (h.running ? 'ok' : waiting ? '' : 'bad') }), ' ', state),
-    el('div', { class: 'help' }, 'Reads CPU temperature, power, fans and more without needing the LibreHardwareMonitor app. Installing asks for administrator approval once (it registers an on-demand task that Sinus starts and stops with itself). Sinus itself stays non-admin.'),
+    el('div', { class: 'help' }, 'Reads CPU temperature, power, fans and more without needing the LibreHardwareMonitor app. Installing asks for administrator approval once (it registers an on-demand task that Alun starts and stops with itself). Alun itself stays non-admin.'),
     // PawnIO is optional: only mention it (as a plain note, not a warning) when it is the reason CPU temperature is missing
     h.running && h.pawnio === false && !(lastStats && lastStats.status && lastStats.status.cpuTemp) ? el('div', { class: 'help' }, 'Optional: the PawnIO driver is not installed, so CPU temperature and some motherboard sensors are unavailable. Press Install PawnIO below to add it (one admin prompt; it comes from the official PawnIO source through winget). Some anti-cheat systems dislike it, see DISCLAIMER.md.') : '',
-    h.running && h.bundledVersion && h.version && h.bundledVersion !== h.version ? el('div', { class: 'help warn' }, `A newer helper (v${h.bundledVersion}) is bundled with Sinus. Press "Repair / update" below (one admin prompt) to use it. The FPS widget needs it.`) : '',
+    h.running && h.bundledVersion && h.version && h.bundledVersion !== h.version ? el('div', { class: 'help warn' }, `A newer helper (v${h.bundledVersion}) is bundled with Alun. Press "Repair / update" below (one admin prompt) to use it. The FPS widget needs it.`) : '',
     h.installed && h.insecure ? el('div', { class: 'help warn' }, 'Security update needed: the helper is installed in a folder that other programs on this PC can change, and Windows starts it with administrator rights. Press "Repair / update" below (one admin prompt) to move it to Program Files, where only administrators can change it.') : '',
     h.installed && !h.running && waiting ? el('div', { class: 'help' }, 'The helper is starting. Some laptops take up to 20 seconds; this page updates by itself.') : '',
-    h.installed && !h.running && !waiting ? el('div', { class: 'help warn' }, 'The helper is registered but is not answering yet. It can take up to 20 seconds to start on some laptops. Press Restart helper, then Refresh. If it stays like this' + (h.lastResult ? ` (Windows task result ${h.lastResult >>> 0})` : '') + ', press Repair / update. A log is kept at C:\\Program Files\\Sinus\\Sensors\\helper.log. Antivirus or Smart App Control can also block an unsigned helper.') : '',
-    !h.bundled ? el('div', { class: 'help warn' }, 'SinusSensors.exe is missing. Run helper\\build-helper.bat once (needs the free .NET 10 SDK), then reopen Sinus. See README.') : '',
+    h.installed && !h.running && !waiting ? el('div', { class: 'help warn' }, 'The helper is registered but is not answering yet. It can take up to 20 seconds to start on some laptops. Press Restart helper, then Refresh. If it stays like this' + (h.lastResult ? ` (Windows task result ${h.lastResult >>> 0})` : '') + ', press Repair / update. A log is kept at C:\\Program Files\\Alun\\Sensors\\helper.log. Antivirus or Smart App Control can also block an unsigned helper.') : '',
+    !h.bundled ? el('div', { class: 'help warn' }, 'AlunSensors.exe is missing. Run helper\\build-helper.bat once (needs the free .NET 10 SDK), then reopen Alun. See README.') : '',
     el('div', { class: 'btns' },
       h.bundled ? el('button', { class: 'btn sm', onclick: () => act('install', h.installed ? 'Repairing' : 'Installing') }, h.installed ? 'Repair / update' : 'Install helper') : '',
       h.running && h.pawnio === false && !(lastStats && lastStats.status && lastStats.status.cpuTemp) ? el('button', { class: 'btn sm primary', onclick: async () => { if (await askConfirm('Install PawnIO', 'Install the optional PawnIO driver (namazso.PawnIO) through Windows Package Manager? Windows will ask for administrator approval. Some anti-cheat systems dislike kernel drivers.')) act('pawnio', 'Installing PawnIO'); } }, 'Install PawnIO') : '',
@@ -944,7 +944,7 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   setupPanels();
   $('#undo').onclick = undo; $('#redo').onclick = redo;
   $('#tour-btn').onclick = runTour;
-  if (!token) { document.body.innerHTML = '<p style="padding:30px">Open this editor from the Sinus app.</p>'; return; }
+  if (!token) { document.body.innerHTML = '<p style="padding:30px">Open this editor from the Alun app.</p>'; return; }
   S = await api('GET', '/api/state');
   profileId = S.layout.activeProfile;
   baseline = JSON.stringify(S.layout); updateUndoButtons();

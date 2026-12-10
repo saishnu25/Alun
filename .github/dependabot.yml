@@ -9,6 +9,6 @@ updates:
     schedule:
       interval: monthly
   - package-ecosystem: nuget
-    directory: /helper/SinusSensors
+    directory: /helper/AlunSensors
     schedule:
       interval: monthly

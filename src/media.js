@@ -2,7 +2,7 @@
 /* "Now playing" for the Media player widget: what is playing on this PC, its position, cover art, and the
    skip / play-pause / seek controls. On Windows it reads the same system media session the volume flyout uses
    (Spotify, browsers, Windows Media Player and most players show up there), through a small PowerShell process
-   that Sinus runs only while a Media player widget exists on a layout and a device is connected. */
+   that Alun runs only while a Media player widget exists on a layout and a device is connected. */
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -46,7 +46,7 @@ class WindowsProvider {
     if (this.proc) return;
     if (!IS_WIN) throw Object.assign(new Error('Media is only supported on Windows'), { unsupported: true });
     if (!this.scriptPath) {
-      this.scriptPath = path.join(os.tmpdir(), 'sinus-media.ps1');
+      this.scriptPath = path.join(os.tmpdir(), 'alun-media.ps1');
       fs.writeFileSync(this.scriptPath, fs.readFileSync(path.join(__dirname, 'media.ps1'), 'utf8'));
     }
     const p = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.scriptPath],

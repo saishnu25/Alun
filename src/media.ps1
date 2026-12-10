@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 # Reads "now playing" from Windows (the same source as the volume flyout) and can seek / skip.
-# Talks to Sinus over stdin/stdout, one line in, one line out:
+# Talks to Alun over stdin/stdout, one line in, one line out:
 #   P            -> ok <json|null>   what is playing now
 #   A            -> ok {mime,data,err}   cover art of what is playing
 #   C toggle|next|prev -> ok

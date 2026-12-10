@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like v1.0.1 and GitHub builds the Windows installer and publishes it as a Release.
-# Installed copies of Sinus find that Release and update themselves.
+# Installed copies of Alun find that Release and update themselves.
 on:
   push:
     tags: ['v*']
@@ -39,7 +39,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           v="${GITHUB_REF_NAME#v}"
-          exe="dist/Sinus-Setup-$v.exe"
+          exe="dist/Alun-Setup-$v.exe"
           for f in "$exe" "$exe.blockmap" dist/latest.yml; do
             [ -f "$f" ] || { echo "::error::the build did not produce $f"; exit 1; }
           done
@@ -61,7 +61,7 @@ jobs:
           names=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           echo "$names"
           missing=0
-          for f in latest.yml "Sinus-Setup-$v.exe" "Sinus-Setup-$v.exe.blockmap"; do
+          for f in latest.yml "Alun-Setup-$v.exe" "Alun-Setup-$v.exe.blockmap"; do
             echo "$names" | grep -qxF "$f" || { echo "::error::$f is missing from release $GITHUB_REF_NAME"; missing=1; }
           done
           exit $missing

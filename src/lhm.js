@@ -40,7 +40,7 @@ function flatten(root) {
   return out;
 }
 
-/** Built-in helper (SinusSensors.exe) JSON -> same flat entry shape as flatten() */
+/** Built-in helper (AlunSensors.exe) JSON -> same flat entry shape as flatten() */
 const HW_KIND = { Cpu: 'cpu', GpuNvidia: 'gpu', GpuAmd: 'gpu', GpuIntel: 'gpu' };
 function flattenHelper(data) {
   const list = (data && data.sensors) || [];

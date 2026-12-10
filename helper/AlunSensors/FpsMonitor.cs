@@ -1,6 +1,6 @@
-// Frame-rate counter for the Sinus app. Counts "Present" events from DXGI / Direct3D 9 via Windows ETW
+// Frame-rate counter for the Alun app. Counts "Present" events from DXGI / Direct3D 9 via Windows ETW
 // (the same technique Intel PresentMon uses). Needs administrator rights, which this helper already has.
-// The ETW session only runs while Sinus is showing an FPS widget (it stops itself after ~15 s without requests).
+// The ETW session only runs while Alun is showing an FPS widget (it stops itself after ~15 s without requests).
 
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -19,9 +19,9 @@ sealed class FpsMonitor
     static readonly Guid Dxgi = new("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");   // Microsoft-Windows-DXGI
     static readonly Guid D3D9 = new("783ACA0A-790E-4D7F-8451-AA850511C6B9");   // Microsoft-Windows-D3D9
 
-    // processes that present frames but are not games: the desktop compositor, shell, and Sinus itself
+    // processes that present frames but are not games: the desktop compositor, shell, and Alun itself
     static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase)
-        { "dwm", "explorer", "electron", "Sinus", "SinusSensors", "msedgewebview2", "ShellExperienceHost", "SearchHost", "StartMenuExperienceHost" };
+        { "dwm", "explorer", "electron", "Alun", "AlunSensors", "msedgewebview2", "ShellExperienceHost", "SearchHost", "StartMenuExperienceHost" };
 
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
@@ -43,7 +43,7 @@ sealed class FpsMonitor
         {
             if (session != null) return;
             Error = null;
-            var t = new Thread(Run) { IsBackground = true, Name = "SinusFps" };
+            var t = new Thread(Run) { IsBackground = true, Name = "AlunFps" };
             t.Start();
             idle ??= new Timer(_ =>
             {
@@ -56,7 +56,7 @@ sealed class FpsMonitor
     {
         try
         {
-            using var s = new TraceEventSession("SinusSensorsFps");
+            using var s = new TraceEventSession("AlunSensorsFps");
             session = s;
             s.EnableProvider(Dxgi, TraceEventLevel.Informational, ulong.MaxValue);
             s.EnableProvider(D3D9, TraceEventLevel.Informational, ulong.MaxValue);

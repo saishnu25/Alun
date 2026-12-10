@@ -7,18 +7,18 @@ if errorlevel 1 (
   exit /b 1
 )
 set REBUILD=0
-if exist "helper\bin\SinusSensors.exe" (
+if exist "helper\bin\AlunSensors.exe" (
   fc /b "helper\VERSION" "helper\bin\VERSION" >nul 2>nul
   if errorlevel 1 set REBUILD=1
 )
-if not exist "helper\bin\SinusSensors.exe" set REBUILD=1
+if not exist "helper\bin\AlunSensors.exe" set REBUILD=1
 if "%REBUILD%"=="1" (
   where dotnet >nul 2>nul
   if not errorlevel 1 (
     echo Building the built-in sensor helper ^(first run only^)...
     call helper\build-helper.bat nopause
   ) else (
-    echo .NET SDK not found - skipping the sensor helper. Sinus will still run.
+    echo .NET SDK not found - skipping the sensor helper. Alun will still run.
   )
 )
 echo Checking packages ^(first run takes a minute^)...

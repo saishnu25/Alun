@@ -1,4 +1,4 @@
-Icons bundled with Sinus
+Icons bundled with Alun
 
 Lucide (lucide-static 1.87.0) - ISC License - https://lucide.dev
 Simple Icons (16.39.0) - CC0 1.0 - https://simpleicons.org
