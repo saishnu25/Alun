@@ -4,6 +4,12 @@
 
 export const RELEASES = [
   {
+    version: '1.3.3',
+    steps: [
+      { tab: 'settings', title: 'New names for the appearances', text: 'The backgrounds and accent colours are now named after famous seas, straits and reefs, like the Strait of Dover, Mariana Trench and Great Barrier Reef. The colours are the same, and your choice was kept. Find them in Settings under Appearance.' },
+    ],
+  },
+  {
     version: '1.3.0',
     steps: [
       { title: 'Sinus is now Alun', text: 'Same app, with a new name and logo. Alun means "waves" in Malay. Your layouts and settings were carried over, and your device connects as before. If you saved a shortcut on your phone\'s Home Screen, re-add it to get the new name and icon.' },

@@ -22,7 +22,7 @@ const os = require('os'), fs = require('fs');
   s = whatsNewSteps('1.1.0', '1.3.0');
   assert(titles(s).indexOf(RELEASES[0].steps[0].title) < titles(s).indexOf(RELEASES[1].steps[0].title));
   // unknown last version (older settings): only the newest release, not the whole history
-  assert.strictEqual(titles(whatsNewSteps('', '1.3.0')).length, RELEASES[0].steps.length + 1);
+  assert.strictEqual(titles(whatsNewSteps('', '1.3.0')).length, RELEASES.find((r) => r.version === '1.3.0').steps.length + 1);
   // never tells about a release newer than the running version
   assert.strictEqual(whatsNewSteps('1.0.0', '1.1.0'), null);
   // the manual button always has the latest release
