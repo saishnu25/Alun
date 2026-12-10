@@ -28,7 +28,9 @@ You design the whole screen yourself in a built-in drag-and-drop editor.
 
 ## Install
 
-### macOS
+### macOS (beta)
+
+> **The Mac version is a beta.** It is new and has only been tested on GitHub's test Macs, not yet on many real ones. Temperatures, fans, GPU data and the FPS widget are not available on a Mac yet, and some buttons need permissions you grant in System Settings. Please [report problems](../../issues).
 
 Alun runs on Apple Silicon and Intel Macs (macOS 12 or newer). It is not signed with a paid Apple developer certificate, so macOS treats it as coming from an "unidentified developer". Pick one:
 

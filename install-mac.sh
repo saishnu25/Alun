@@ -37,5 +37,5 @@ rm -rf "$DEST/Alun.app"
 /usr/bin/ditto -x -k "$TMP/$NAME" "$DEST"
 /usr/bin/xattr -cr "$DEST/Alun.app" 2>/dev/null || true
 
-echo "Installed Alun $VERSION in $DEST."
+echo "Installed Alun $VERSION in $DEST. (The Mac version is a beta: please report problems at https://github.com/$REPO/issues.)"
 open "$DEST/Alun.app"
