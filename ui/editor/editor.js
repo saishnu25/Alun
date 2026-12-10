@@ -347,7 +347,7 @@ const ACCENTS = [
   { n: 'Dover Chalk', dark: ['#d6d2c6', '#9a968b'], light: ['#3b3833', '#8a857a'] },
   { n: 'Great Barrier Reef', dark: ['#f472b6', '#f9b4d6'], light: ['#d02670', '#e86aa6'] },
   { n: 'Raja Ampat', dark: ['#2dd4bf', '#93e9dd'], light: ['#0d8a7c', '#3fb0a2'] },
-  { n: 'Golden Horn', dark: ['#e9b44c', '#f3d28e'], light: ['#a86b12', '#cf9a3c'] },
+  { n: 'Strait of Malacca', dark: ['#e9b44c', '#f3d28e'], light: ['#a86b12', '#cf9a3c'] },
 ];
 /* screen colours: Dark and Light, plus variations on each (base decides light or dark text, borders and accents) */
 const MODES = [
