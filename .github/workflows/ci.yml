@@ -87,3 +87,9 @@ jobs:
             dist/*.zip
             dist/mac-update.json
           retention-days: 7
+
+  probe:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/osa-probe.sh
