@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo-wordmark.png" alt="Alun" width="220"></p>
+
 # Alun
 
 **Turn an old phone, tablet or any smart device into a live side screen and button deck for your Windows PC.**

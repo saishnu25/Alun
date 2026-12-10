@@ -2,6 +2,8 @@ name: Release
 
 # Push a tag like v1.0.1 and GitHub builds the Windows installer and publishes it as a Release.
 # Installed copies of Alun find that Release and update themselves.
+# (package.json's build.appId is deliberately still the app's original id: it is only an internal id, never shown,
+# and keeping it is what lets installed copies update in place instead of installing next to the old one.)
 on:
   push:
     tags: ['v*']

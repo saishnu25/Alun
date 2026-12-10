@@ -23,7 +23,6 @@
   },
   "build": {
     "appId": "com.saishnu.sinus",
-    "//": "appId stays as it was so that installed copies update in place; it is only an internal id, never shown",
     "productName": "Alun",
     "files": [
       "main.js",
