@@ -12,6 +12,8 @@ try {
   $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
   $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
   $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
+  $null = [Windows.Storage.Streams.IInputStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+  $null = [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
   $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
   function Await($op, [Type]$type) {
@@ -71,14 +73,17 @@ function Poll {
 $script:artErr = ''
 function ReadBytes($st) {
   try {
-    $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
+    # the stream comes back as a bare COM object that PowerShell can't match to the overloads, so call through reflection
+    $asRead = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IInputStream' } | Select-Object -First 1
+    $net = $asRead.Invoke($null, @($st))
     $ms = New-Object System.IO.MemoryStream
     $net.CopyTo($ms)
     if ($ms.Length -gt 0) { return ,$ms.ToArray() }
     $script:artErr += 'stream was empty; '
   } catch { $script:artErr += 'stream: ' + $_.Exception.Message + '; ' }
   try {
-    $reader = New-Object Windows.Storage.Streams.DataReader($st.GetInputStreamAt(0))
+    $in = $st.GetType().GetMethod('GetInputStreamAt').Invoke($st, @([uint64]0))
+    $reader = [Windows.Storage.Streams.DataReader]::new($in)
     $n = Await ($reader.LoadAsync([uint32]$st.Size)) ([uint32])
     $bytes = New-Object byte[] $n
     $reader.ReadBytes($bytes)
