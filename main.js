@@ -13,7 +13,8 @@ const asset = (f) => path.join(__dirname, 'assets', f);
 
 function applyLogin(enabled) {
   try {
-    if (IS_MAC) { app.setLoginItemSettings({ openAtLogin: !!enabled }); return; }
+    // only touch the macOS login item when it needs to change: an unsigned app is sometimes refused, and there is no reason to ask on every start
+    if (IS_MAC) { if (app.getLoginItemSettings().openAtLogin !== !!enabled) app.setLoginItemSettings({ openAtLogin: !!enabled }); return; }
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: false, name: 'Sinus' }); // the startup entry the app had before it was renamed
     app.setLoginItemSettings({
       openAtLogin: !!enabled,

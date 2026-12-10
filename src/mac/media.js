@@ -65,6 +65,23 @@ function parsePoll(text) {
   };
 }
 
+const VERBS = { toggle: 'playpause', next: 'next track', prev: 'previous track' };
+const controlScript = (app, verb) => ({ lang: 'AppleScript', source: `tell application "${app}" to ${verb}` });
+const seekScript = (app, ms) => ({ lang: 'AppleScript', source: `tell application "${app}" to set player position to ${(Math.max(0, ms) / 1000).toFixed(3)}` });
+/** Music hands over its cover as raw image bytes, which are written to a file for Alun to read. */
+function musicArtScript(file) {
+  const lit = file.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return { lang: 'AppleScript', source: [
+    'tell application "Music" to set a to (raw data of artwork 1 of current track)',
+    `set f to open for access POSIX file "${lit}" with write permission`,
+    'try',
+    '  set eof f to 0',
+    '  write a to f',
+    'end try',
+    'close access f',
+  ].join('\n') };
+}
+
 const sniffMime = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif' : null);
 
 class MacProvider {
@@ -94,16 +111,7 @@ class MacProvider {
     }
     if (app === 'Music') {
       const file = path.join(os.tmpdir(), `alun-cover-${process.pid}`);
-      const lit = file.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-      await runOsa({ lang: 'AppleScript', source: [
-        'tell application "Music" to set a to (raw data of artwork 1 of current track)',
-        `set f to open for access POSIX file "${lit}" with write permission`,
-        'try',
-        '  set eof f to 0',
-        '  write a to f',
-        'end try',
-        'close access f',
-      ].join('\n') });
+      await runOsa(musicArtScript(file));
       try {
         const b = fs.readFileSync(file);
         const mime = sniffMime(b);
@@ -115,20 +123,20 @@ class MacProvider {
 
   async control(cmd) {
     const app = this.current && this.current.app;
-    const verb = { toggle: 'playpause', next: 'next track', prev: 'previous track' }[cmd];
+    const verb = VERBS[cmd];
     if (!verb) throw new Error('unknown command');
     // a player Alun can see is asked directly; with none running, the system media key goes to whichever app owns it
-    if (app) return void (await runOsa({ lang: 'AppleScript', source: `tell application "${app}" to ${verb}` }));
+    if (app) return void (await runOsa(controlScript(app, verb)));
     await runOsa(mediaKeyScript(NX[cmd === 'toggle' ? 'play_pause' : cmd]));
   }
 
   async seek(ms) {
     const app = this.current && this.current.app;
     if (!app) throw new Error('nothing playing');
-    await runOsa({ lang: 'AppleScript', source: `tell application "${app}" to set player position to ${(Math.max(0, ms) / 1000).toFixed(3)}` });
+    await runOsa(seekScript(app, ms));
   }
 
   close() { this.current = null; }
 }
 
-module.exports = { MacProvider, pollScript, parsePoll, runningPlayers };
+module.exports = { MacProvider, pollScript, parsePoll, runningPlayers, controlScript, seekScript, musicArtScript, VERBS };

@@ -9,7 +9,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const K = require('../src/mac/keys');
 const { parseVmStat } = require('../src/mac/mem');
-const { pollScript, parsePoll } = require('../src/mac/media');
+const { pollScript, parsePoll, controlScript, seekScript, musicArtScript, VERBS } = require('../src/mac/media');
 const U = require('../src/mac/update');
 
 (async () => {
@@ -146,12 +146,21 @@ Pages wired down:                         90000.`;
       const c = spawnSync('osacompile', ['-l', s.lang, '-o', path.join(dir, `s${i}.scpt`), src], { encoding: 'utf8' });
       assert.strictEqual(c.status, 0, `osacompile rejected script ${i} (${s.source.split('\n')[0]}): ${c.stderr}`);
     });
-    // the player scripts name apps that may not be installed here, so compile the same shape against Finder
-    const shape = pollScript(['Spotify']).source.replace(/Spotify/g, 'Finder');
-    fs.writeFileSync(path.join(dir, 'poll.applescript'), shape);
-    const c = spawnSync('osacompile', ['-o', path.join(dir, 'poll.scpt'), path.join(dir, 'poll.applescript')], { encoding: 'utf8' });
-    // Finder has no "player state", so only syntax errors count here, not missing terms
-    assert(!/Expected|syntax error/i.test(c.stderr), 'poll script syntax: ' + c.stderr);
+    // Music.app ships with every Mac, so the player scripts are compiled against it for real. Spotify's scripts have the
+    // same shape, so they are compiled with Music standing in for it (Spotify itself may not be installed here).
+    const players = [
+      ['poll (Music)', pollScript(['Music'])],
+      ['poll (Spotify shape)', { ...pollScript(['Spotify']), source: pollScript(['Spotify']).source.replace(/Spotify/g, 'Music') }],
+      ['art (Music)', musicArtScript('/tmp/alun cover "x"')],
+      ['seek', seekScript('Music', 12345)],
+      ...Object.values(VERBS).map((v) => [`control ${v}`, controlScript('Music', v)]),
+    ];
+    for (const [name, s] of players) {
+      const src = path.join(dir, `p-${name.replace(/\W+/g, '_')}.applescript`);
+      fs.writeFileSync(src, s.source);
+      const c = spawnSync('osacompile', ['-o', src + '.scpt', src], { encoding: 'utf8' });
+      assert.strictEqual(c.status, 0, `osacompile rejected ${name}: ${c.stderr}\n${s.source}`);
+    }
     fs.rmSync(dir, { recursive: true, force: true });
     console.log('osacompile accepted all scripts');
   }
