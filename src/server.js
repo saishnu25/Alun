@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const { publicLayout, findAction, sensorIds } = require('./store');
@@ -126,6 +127,8 @@ function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminT
     return Buffer.from(s, 'utf8');
   }
 
+  const fileCache = new Map();
+  const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest', '.txt']);
   function serveStatic(req, res, pathname) {
     const ic = /^\/icons\/(lucide|brands)\/([\w.-]+)\.svg$/.exec(pathname);
     if (ic) {
@@ -140,17 +143,41 @@ function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminT
     if (decoded.includes('\0')) { res.writeHead(400); return res.end(); }
     const file = resolveStatic(decoded);
     if (!file) { res.writeHead(403); return res.end(); }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); return res.end('Not found'); }
-      if (file === deviceIndex || file === deviceManifest) data = inlineHomeScreenIcons(data);
-      const ext = path.extname(file).toLowerCase();
-      res.writeHead(200, {
-        'Content-Type': MIME[ext] || 'application/octet-stream',
-        'Cache-Control': pathname.startsWith('/icons/') ? 'public, max-age=86400' : 'no-cache',
-        'X-Content-Type-Options': 'nosniff',
+    fs.stat(file, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
+      let hit = fileCache.get(file);
+      if (hit && hit.mtime === st.mtimeMs && hit.size === st.size) return sendFile(req, res, pathname, file, hit);
+      fs.readFile(file, (err2, data) => {
+        if (err2) { res.writeHead(404); return res.end('Not found'); }
+        if (file === deviceIndex || file === deviceManifest) data = inlineHomeScreenIcons(data);
+        const ext = path.extname(file).toLowerCase();
+        // text is gzipped once and kept: a phone on Wi-Fi gets a fraction of the bytes, and nothing is re-read or re-compressed
+        hit = {
+          mtime: st.mtimeMs, size: st.size, data, ext,
+          gz: COMPRESSIBLE.has(ext) && data.length > 1024 ? zlib.gzipSync(data, { level: 9 }) : null,
+          etag: '"' + crypto.createHash('sha1').update(data).digest('base64url').slice(0, 20) + '"',
+        };
+        if (data.length < 8e6) fileCache.set(file, hit);
+        sendFile(req, res, pathname, file, hit);
       });
-      res.end(data);
     });
+  }
+
+  function sendFile(req, res, pathname, file, hit) {
+    const headers = {
+      'Content-Type': MIME[hit.ext] || 'application/octet-stream',
+      'Cache-Control': pathname.startsWith('/icons/') ? 'public, max-age=86400' : 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+      ETag: hit.etag,
+      Vary: 'Accept-Encoding',
+    };
+    if (req.headers['if-none-match'] === hit.etag) { res.writeHead(304, headers); return res.end(); }
+    const gz = hit.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    if (gz) headers['Content-Encoding'] = 'gzip';
+    const body = gz ? hit.gz : hit.data;
+    headers['Content-Length'] = body.length;
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : body);
   }
 
   /* ---------------- admin API (this PC only) ---------------- */

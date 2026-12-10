@@ -937,7 +937,6 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape' && selId) { selId = null; renderCanvas(); renderProps(); return; }
   const w = curWidget(); if (!w || !$('#tab-layout').classList.contains('on')) return;
-  const s = curSet();
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSelected(); return; }
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (d) {

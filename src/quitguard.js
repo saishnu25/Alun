@@ -40,4 +40,4 @@ function launch({ pid = process.pid, image, update = false } = {}) {
   } catch { return null; }
 }
 
-module.exports = { launch, buildScript };
+module.exports = { launch };

@@ -191,4 +191,4 @@ class Media {
   close() { this.wanted = false; this._stop(); }
 }
 
-module.exports = { Media, WindowsProvider, friendlyApp, cleanState };
+module.exports = { Media, friendlyApp, cleanState };
