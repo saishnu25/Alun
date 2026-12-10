@@ -43,8 +43,11 @@ const U = require('../src/mac/update');
   // run the real swap script once a short-lived "Alun" process has exited
   const sleeper = spawn('sleep', ['1'], { stdio: 'ignore' });
   const script = U.swapScript({ pid: sleeper.pid, app, staged: u.staged, stageDir: u.stageDir, relaunch: false });
-  const r = spawnSync('/bin/sh', ['-c', script], { encoding: 'utf8', timeout: 60000 });
-  assert.strictEqual(r.status, 0, 'swap script failed: ' + r.stderr);
+  // asynchronously: a blocked parent never reaps the sleeper, and a not-yet-reaped process still answers `kill -0`
+  const swap = spawn('/bin/sh', ['-c', script], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let err = ''; swap.stderr.on('data', (d) => { err += d; });
+  const code = await new Promise((resolve) => { const t = setTimeout(() => { swap.kill(); resolve('timeout'); }, 60000); swap.on('close', (c) => { clearTimeout(t); resolve(c); }); });
+  assert.strictEqual(code, 0, 'swap script failed: ' + code + ' ' + err);
 
   assert(fs.existsSync(marker), 'the app was not replaced');
   assert(!fs.existsSync(app + '.alun-old'), 'the old copy was left behind');
