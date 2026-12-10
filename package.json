@@ -15,7 +15,7 @@
     "electron-updater": "^6.3.9",
     "qrcode": "^1.5.4",
     "selfsigned": "^5.5.0",
-    "systeminformation": "^5.33.0",
+    "systeminformation": "^5.33.32",
     "ws": "^8.18.0"
   },
   "devDependencies": {
