@@ -71,7 +71,7 @@ jobs:
   # The Mac app is built after the Windows release exists, then its files are added to the same release.
   mac:
     needs: windows
-    runs-on: macos-latest
+    runs-on: macos-15-intel # builds the Apple Silicon and the Intel app both; it is only the machine they are built on
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
