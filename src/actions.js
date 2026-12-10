@@ -4,7 +4,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const IS_WIN = process.platform === 'win32';
+const { IS_WIN, IS_MAC } = require('./platform');
+const mac = IS_MAC ? require('./mac/keys') : null;
+const { runOsa } = IS_MAC ? require('./mac/osa') : {};
 
 // name -> [virtual-key code, extended-key flag]
 const VK = {
@@ -45,7 +47,7 @@ class Actions {
 
   _ensureHelper() {
     if (this.proc) return;
-    if (!IS_WIN) throw new Error('Key presses are only supported on Windows');
+    if (!IS_WIN) throw new Error('Key presses are only supported on Windows and macOS');
     if (!this.scriptPath) {
       this.scriptPath = path.join(os.tmpdir(), 'alun-keys.ps1');
       fs.writeFileSync(this.scriptPath, fs.readFileSync(path.join(__dirname, 'keys.ps1'), 'utf8'));
@@ -85,6 +87,7 @@ class Actions {
   }
 
   keys(combo) {
+    if (IS_MAC) return runOsa(mac.keyScript(combo)).then(() => {});
     const codes = parseCombo(combo);
     return this._send('K ' + codes.map(([vk, ext]) => `${vk}:${ext}`).join(','));
   }
@@ -105,12 +108,19 @@ class Actions {
 
   /** Launch an app by name or path (calc.exe, notepad, C:\\Apps\\x.exe, shortcuts, ms-settings:...) like Win+R would. */
   _start(target) {
+    if (IS_MAC) {
+      const t = String(target);
+      if (t.startsWith('-')) throw new Error('that is not an app or file');
+      // "Calculator" or "Safari" is an app's name; anything with a slash is a path to open
+      return /^[\w.+ -]+$/.test(t) ? this._detached('open', ['-a', t]) : this._detached('open', [t]);
+    }
     if (!IS_WIN) return this._open(target);
     const t = String(target).replace(/["\r\n]/g, '');
     return this._detached('cmd.exe', ['/d', '/s', '/c', `start "" "${t}"`], { windowsVerbatimArguments: true, hidden: true });
   }
 
   _open(target) {
+    if (IS_MAC && String(target).startsWith('-')) throw new Error('that is not a website or file');
     if (IS_WIN) return this._detached('explorer.exe', [target], { windowsHide: false });
     return this._detached(process.platform === 'darwin' ? 'open' : 'xdg-open', [target]);
   }
@@ -118,9 +128,10 @@ class Actions {
   async run(a) {
     switch (a && a.type) {
       case 'hotkey': return this.keys(a.keys);
-      case 'media': return this.keys(a.key);
+      case 'media': return IS_MAC ? runOsa(mac.mediaScript(a.key)).then(() => {}) : this.keys(a.key);
       case 'text': {
         if (!a.text) throw new Error('no text set');
+        if (IS_MAC) return runOsa(mac.textScript(a.text)).then(() => {});
         return this._send('T ' + Buffer.from(escapeSendKeys(a.text), 'utf8').toString('base64'));
       }
       case 'url':
@@ -128,12 +139,14 @@ class Actions {
         return this._open(a.url);
       case 'launch':
         if (!a.target) throw new Error('no target set');
+        if (IS_MAC && a.args && a.args.length && /\.app\/?$/.test(a.target)) return this._detached('open', ['-n', '-a', a.target, '--args', ...a.args]);
         return a.args && a.args.length ? this._detached(a.target, a.args, { windowsHide: false }) : this._start(a.target);
       case 'command':
         if (!a.cmd) throw new Error('no command set');
         return this._detached(a.cmd, [], { shell: true, hidden: true });
       case 'lock':
-        if (!IS_WIN) throw new Error('Lock is only supported on Windows');
+        if (IS_MAC) return runOsa(mac.lockScript()).then(() => {});
+        if (!IS_WIN) throw new Error('Lock is only supported on Windows and macOS');
         return this._detached('rundll32.exe', ['user32.dll,LockWorkStation']);
       default: throw new Error('unknown action type');
     }

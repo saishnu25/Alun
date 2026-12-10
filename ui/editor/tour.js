@@ -8,7 +8,7 @@ const STEPS = [
   { tab: 'layout', target: '#right', side: 'left', title: 'Widget settings', text: 'Click a widget to edit it here: colours, titles, which sensor to show. For a button deck you also set what each button does: hotkeys, media keys, typing text, opening links or apps.' },
   { tab: 'layout', target: '#undo, #redo', side: 'bottom', title: 'Undo and redo', text: 'Made a mistake? Undo and redo (Ctrl+Z / Ctrl+Y) cover every layout change.' },
   { tab: 'connect', target: '#connect .sec', side: 'bottom', title: 'Connect your device', text: 'Put your device on the same Wi-Fi as this PC, scan the QR code (or type the address) and enter the PIN. Then add it to your Home Screen for a full-screen app.' },
-  { tab: 'settings', target: '#settings .sec', side: 'bottom', title: 'Settings', text: 'Temperature unit, update speed, starting with Windows, the server port for your device connection, and the look of the device screen.' },
+  { tab: 'settings', target: '#settings .sec', side: 'bottom', title: 'Settings', text: 'Temperature unit, update speed, starting at login, the server port for your device connection, and the look of the device screen.' },
   { tab: 'settings', target: '#helper-sec', side: 'top', title: 'Hardware sensors', text: 'Install the built-in sensor helper once to get CPU temperature, power, fans and FPS. It asks for administrator approval one time.' },
   { tab: 'settings', target: '#updates-sec', side: 'top', title: 'Updates', text: 'See your version and check for updates here. The installed app also checks by itself and keeps your layouts and settings.' },
   { title: 'You are all set', text: 'Replay this tour any time with the ? button at the top, or from Settings, Help.' },

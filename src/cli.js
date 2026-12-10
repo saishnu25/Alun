@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 // Headless mode (no desktop window): node src/cli.js
-const os = require('os');
 const path = require('path');
 const { createApp } = require('./app');
 
-const dataDir = process.env.ALUN_DATA || path.join(process.env.APPDATA || path.join(os.homedir(), '.config'), 'Alun', 'config');
-require('./migrate').migrateOldConfig(dataDir, process.env.APPDATA || path.join(os.homedir(), '.config'));
+const { appDataDir } = require('./platform');
+const dataDir = process.env.ALUN_DATA || path.join(appDataDir(), 'Alun', 'config');
+require('./migrate').migrateOldConfig(dataDir, appDataDir());
 const app = createApp({ dataDir });
 app.listen().then(() => {
   const i = app.info();

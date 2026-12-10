@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const IS_WIN = process.platform === 'win32';
+const { IS_WIN, IS_MAC } = require('./platform');
 const COMMANDS = ['toggle', 'next', 'prev'];
 
 /** "Spotify.exe" -> "Spotify", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic" -> "ZuneMusic" */
@@ -106,7 +106,7 @@ class WindowsProvider {
 class Media {
   /** @param provider something with poll() art() control(cmd) seek(ms) close() and `available` (tests pass a fake one) */
   constructor({ provider, every = 1000 } = {}) {
-    this.provider = provider || new WindowsProvider();
+    this.provider = provider || (IS_MAC ? new (require('./mac/media').MacProvider)() : new WindowsProvider());
     this.every = every;
     this.wanted = false;
     this.supported = this.provider.available !== false;

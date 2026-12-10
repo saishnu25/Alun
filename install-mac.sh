@@ -1,0 +1,41 @@
+#!/bin/sh
+# Installs the newest Alun on a Mac without the "unidentified developer" warning.
+#   curl -fsSL https://github.com/saishnu25/Alun/releases/latest/download/install-mac.sh | sh
+# macOS only puts that warning on files that a web browser downloaded. curl does not, so the app that this
+# unpacks opens normally. Alun is not signed with an Apple developer certificate.
+set -e
+REPO=saishnu25/Alun
+BASE="https://github.com/$REPO/releases/latest/download"
+
+case "$(uname -m)" in
+  arm64) ARCH=arm64 ;;
+  x86_64) ARCH=x64 ;;
+  *) echo "Alun does not support this Mac ($(uname -m))." >&2; exit 1 ;;
+esac
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+echo "Finding the newest Alun..."
+curl -fsSL "$BASE/mac-update.json" -o "$TMP/manifest.json"
+VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$TMP/manifest.json" | head -1)
+NAME="Alun-$VERSION-mac-$ARCH.zip"
+SUM=$(grep -A3 "\"$NAME\"" "$TMP/manifest.json" | sed -n 's/.*"sha512": *"\([^"]*\)".*/\1/p' | head -1)
+[ -n "$VERSION" ] && [ -n "$SUM" ] || { echo "Could not read the release information." >&2; exit 1; }
+
+echo "Downloading Alun $VERSION ($ARCH)..."
+curl -fSL --progress-bar "https://github.com/$REPO/releases/download/v$VERSION/$NAME" -o "$TMP/$NAME"
+GOT=$(openssl dgst -sha512 -binary "$TMP/$NAME" | openssl base64 -A)
+[ "$GOT" = "$SUM" ] || { echo "The download did not match its checksum. Nothing was installed." >&2; exit 1; }
+
+DEST=/Applications
+[ -w "$DEST" ] || { DEST="$HOME/Applications"; mkdir -p "$DEST"; }
+
+osascript -e 'tell application "Alun" to quit' >/dev/null 2>&1 || true
+sleep 1
+rm -rf "$DEST/Alun.app"
+/usr/bin/ditto -x -k "$TMP/$NAME" "$DEST"
+/usr/bin/xattr -cr "$DEST/Alun.app" 2>/dev/null || true
+
+echo "Installed Alun $VERSION in $DEST."
+open "$DEST/Alun.app"

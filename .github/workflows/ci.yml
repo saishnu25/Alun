@@ -1,0 +1,94 @@
+name: CI
+
+# Runs the tests on Windows and on a Mac, and builds the Mac app to prove it packages and starts.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+
+  mac-package:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Build the Mac app
+        run: npx --yes electron-builder --mac --publish never
+      - name: Write the update manifest
+        run: node tools/mac-manifest.js
+      - name: Check the app is signed and complete
+        run: |
+          v=$(node -p "require('./package.json').version")
+          ls -la dist
+          for arch in arm64 x64; do
+            test -f "dist/Alun-$v-mac-$arch.zip" || { echo "::error::missing the $arch zip"; exit 1; }
+            test -f "dist/Alun-$v-mac-$arch.dmg" || { echo "::error::missing the $arch dmg"; exit 1; }
+          done
+          rm -rf "$RUNNER_TEMP/check" && mkdir -p "$RUNNER_TEMP/check"
+          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+          /usr/bin/ditto -x -k "dist/Alun-$v-mac-$arch.zip" "$RUNNER_TEMP/check"
+          app="$RUNNER_TEMP/check/Alun.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          /usr/libexec/PlistBuddy -c "Print :NSAppleEventsUsageDescription" "$app/Contents/Info.plist"
+          lipo -archs "$app/Contents/MacOS/Alun"
+          test -f "$app/Contents/Resources/licenses/Lucide-ISC.txt" || { echo "::error::licences missing from the app"; exit 1; }
+          test ! -d "$app/Contents/Resources/helper" || { echo "::error::the Windows helper was packed into the Mac app"; exit 1; }
+      - name: Update an installed copy end to end
+        run: |
+          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+          node tests/mac-e2e.js "dist/Alun-$(node -p "require('./package.json').version")-mac-$arch.zip"
+      - name: Start the app and talk to it
+        run: |
+          app="$RUNNER_TEMP/check/Alun.app"
+          ALUN_DEBUG=1 "$app/Contents/MacOS/Alun" > "$RUNNER_TEMP/alun.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/alun.pid"
+          for i in $(seq 1 40); do grep -q '^ADMIN' "$RUNNER_TEMP/alun.log" && break; sleep 1; done
+          cat "$RUNNER_TEMP/alun.log"
+          line=$(grep '^ADMIN' "$RUNNER_TEMP/alun.log" | head -1)
+          url=$(echo "$line" | awk '{print $2}')
+          token="${url##*#}"
+          base="${url%%/app/*}"
+          echo "base=$base"
+          state=$(curl -sf -H "X-Admin: $token" "$base/api/state")
+          echo "$state" | node -e "
+            const s = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+            console.log('platform', s.platform, 'version', s.version);
+            if (s.platform !== 'darwin') { console.error('platform should be darwin'); process.exit(1); }
+            const pages = s.layout.profiles[0].layouts.landscape.widgets.find((w) => w.type === 'deck').opts.pages.map((p) => p.name);
+            console.log('deck pages', pages.join(', '));
+            if (!pages.includes('Mac')) { console.error('the Mac page is missing from the default deck'); process.exit(1); }
+          "
+          # what the key and script paths say on a machine that has not granted permission (informational)
+          for body in '{"action":{"type":"hotkey","keys":"ctrl+alt+f19"}}' '{"action":{"type":"hotkey","keys":"cmd+nope"}}' '{"action":{"type":"media","key":"mute"}}'; do
+            echo "test-action $body -> $(curl -s -X POST -H "X-Admin: $token" -H 'Content-Type: application/json' -d "$body" "$base/api/test-action")"
+          done
+          kill "$(cat "$RUNNER_TEMP/alun.pid")" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alun-mac-${{ github.sha }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/mac-update.json
+          retention-days: 7

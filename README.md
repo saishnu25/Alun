@@ -14,7 +14,7 @@ You design the whole screen yourself in a built-in drag-and-drop editor.
 
 - **Live stats:** CPU and GPU load, temperature, clock and power; RAM and VRAM; network and disk speed; load graph;
   any sensor your hardware exposes. The load graph shows the current CPU and GPU percentage next to its legend and on its gridlines.
-- **Media player:** shows what is playing on the PC (Spotify, YouTube in a browser, most music and video players), with cover art, a scrubber you can drag to jump through the track, and previous / play-pause / next buttons.
+- **Media player:** shows what is playing on the PC (on Windows: Spotify, YouTube in a browser, most music and video players; on a Mac: Spotify and Apple Music), with cover art, a scrubber you can drag to jump through the track, and previous / play-pause / next buttons.
 - **FPS widget:** frame rate of the game you're in, with 1% low and frame time.
 - **Button deck:** pages of buttons that send hotkeys and media keys, open apps, websites or files, type text, or run
   commands. Lock, sleep, hibernate, restart and shut down are included (with optional confirmation). On a touch
@@ -28,12 +28,34 @@ You design the whole screen yourself in a built-in drag-and-drop editor.
 
 ## Install
 
-### Option A: installer (recommended, once a release is published)
+### macOS
+
+Alun runs on Apple Silicon and Intel Macs (macOS 12 or newer). It is not signed with a paid Apple developer certificate, so macOS treats it as coming from an "unidentified developer". Pick one:
+
+**One command (no warning at all).** In Terminal:
+```
+curl -fsSL https://github.com/saishnu25/Alun/releases/latest/download/install-mac.sh | sh
+```
+macOS only warns about files a web browser downloaded; `curl` does not trigger it. The script checks the download against the checksum published with the release, installs Alun in Applications and opens it.
+
+**Or the disk image.** Download `Alun-<version>-mac-arm64.dmg` (Apple Silicon: M1 and newer) or `-x64.dmg` (Intel) from [Releases](../../releases), drag Alun to Applications, then:
+1. Open Alun. macOS says it cannot verify it: choose **Done**.
+2. Open **System Settings > Privacy & Security**, scroll down and press **Open Anyway** next to Alun, then confirm. (On macOS 14 or older: right-click Alun, choose **Open**, then **Open**.)
+
+This is needed once. After that Alun **updates itself**: it downloads the new version itself and swaps it in when you restart, which does not bring the warning back.
+
+The first time a button presses keys, macOS asks you to allow Alun under **Privacy & Security > Accessibility**; the Media player and some buttons ask to control Spotify, Music or System Events (**Automation**). Allow them, or the buttons that need them cannot work.
+
+**What works on a Mac:** the live stats (CPU use, memory, disk, network, graph), the button deck (shortcuts, media keys, typing text, opening apps, websites and files, commands, lock, sleep) and the Media player for Spotify and Apple Music. **Not available yet:** temperatures, fans, GPU data and the FPS widget, which rely on the Windows sensor helper. Shortcut buttons use Mac key names: `cmd`, `alt` (Option), `ctrl`, `shift`.
+
+### Windows
+
+#### Option A: installer (recommended, once a release is published)
 1. Download `Alun-Setup-<version>.exe` from the [Releases](../../releases) page and run it.
    Windows may show an "unknown publisher" warning because the installer isn't code-signed: choose **More info**, then **Run anyway**.
 2. Alun checks GitHub for new versions and updates itself.
 
-### Option B: run from source
+#### Option B: run from source
 Needs [Node.js](https://nodejs.org) (LTS). For the built-in sensors you also need the free
 [.NET 10 SDK](https://dotnet.microsoft.com/download) once, to build the sensor helper.
 
@@ -99,7 +121,7 @@ Devices always connect over HTTPS, so what travels over your Wi-Fi (including th
 
 ## Updating
 
-- **Installed app:** automatic, you never need to run the installer again. Alun offers to restart when an update has downloaded. Settings > Updates shows your version and has a **Check for updates** button.
+- **Installed app:** automatic, you never need to run the installer again. (On a Mac, Alun downloads the update itself and installs it when you restart.) Alun offers to restart when an update has downloaded. Settings > Updates shows your version and has a **Check for updates** button.
 - **From source:** pull the latest files (keep `node_modules`) and start it again.
 - After an update that changes the sensor helper, press **Repair / update** in Settings > Hardware Sensors (Built-In) (one admin prompt).
 

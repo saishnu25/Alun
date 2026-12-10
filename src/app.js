@@ -60,7 +60,7 @@ function createApp({ dataDir, uiDir = path.join(__dirname, '..', 'ui'), actions,
     listen, restart,
     info: () => srv.info(),
     adminUrl: () => `http://127.0.0.1:${store.settings.port}/app/#${adminToken}`,
-    async close() { lhm.stop(); stats.stopNet(); media.close(); act.close(); if (srv) await srv.close(); },
+    async close() { lhm.stop(); stats.close(); media.close(); act.close(); if (srv) await srv.close(); },
   };
 }
 

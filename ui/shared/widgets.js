@@ -455,7 +455,7 @@ function mediaWidget(w, ctx) {
         m = null; mp.classList.add('idle'); mp.classList.remove('live');
         ttl.textContent = title;
         tt.textContent = s.status && s.status.mediaSupported === false ? 'Not supported on this PC' : 'Nothing playing';
-        ar.textContent = s.status && s.status.mediaSupported === false ? 'Needs Windows 10 or 11' : 'Play something on the PC';
+        ar.textContent = s.status && s.status.mediaSupported === false ? 'Needs Windows 10 or 11, or Spotify or Music on a Mac' : 'Play something on the PC';
         tc.textContent = '0:00'; td.textContent = '0:00'; scr.value = '0'; scr.disabled = true; scr.style.setProperty('--p', '0%');
         if (pp) pp.innerHTML = iconHtml('lucide:play');
         showArtNow();
