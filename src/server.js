@@ -196,7 +196,7 @@ function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminT
     try {
       switch (route) {
         case 'GET /api/state':
-          return json(res, 200, { settings: store.settings, layout: store.layout, info: info(), version: require('../package.json').version, status: { lhm: lhm.ok, source: lhm.source, gpuSource: stats.gpuSource } });
+          return json(res, 200, { settings: store.settings, layout: store.layout, info: info(), version: require('../package.json').version, platform: process.platform, status: { lhm: lhm.ok, source: lhm.source, gpuSource: stats.gpuSource } });
         case 'PUT /api/layout': return json(res, 200, store.setLayout(await readBody(req)));
         case 'PUT /api/settings': return json(res, 200, store.updateSettings(await readBody(req)));
         case 'POST /api/regenerate-pin': return json(res, 200, store.updateSettings({ pin: require('./defaults').randomPin() }));

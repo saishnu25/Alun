@@ -8,8 +8,9 @@
   "scripts": {
     "start": "electron .",
     "headless": "node src/cli.js",
-    "test": "node tests/smoke.js && node tests/helper.js && node tests/whatsnew.js",
-    "dist": "npx --yes electron-builder --win"
+    "test": "node tests/smoke.js && node tests/helper.js && node tests/whatsnew.js && node tests/mac.js",
+    "dist": "npx --yes electron-builder --win",
+    "dist:mac": "npx --yes electron-builder --mac --publish never"
   },
   "dependencies": {
     "electron-updater": "^6.3.9",
@@ -42,7 +43,16 @@
       "target": [
         "nsis"
       ],
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "extraResources": [
+        {
+          "from": "helper/bin",
+          "to": "helper",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": true,
@@ -50,13 +60,6 @@
       "artifactName": "Alun-Setup-${version}.exe"
     },
     "extraResources": [
-      {
-        "from": "helper/bin",
-        "to": "helper",
-        "filter": [
-          "**/*"
-        ]
-      },
       {
         "from": "licenses",
         "to": "licenses"
@@ -67,7 +70,56 @@
         "provider": "github",
         "releaseType": "release"
       }
-    ]
+    ],
+    "afterPack": "tools/adhoc-sign.js",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon-mac.png",
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Alun-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Alun uses this to press keys for your buttons and to show and control what Spotify or Music is playing.",
+        "NSAccessibilityUsageDescription": "Alun uses this to press the keys and shortcuts set on your buttons."
+      }
+    },
+    "dmg": {
+      "title": "Install Alun ${version}",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "contents": [
+        {
+          "x": 140,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
   },
   "license": "MIT",
   "author": "Saishnu Ramesh Kumar"

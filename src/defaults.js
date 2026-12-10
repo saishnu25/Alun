@@ -1,10 +1,67 @@
 'use strict';
 const crypto = require('crypto');
+const { IS_MAC } = require('./platform');
 
 const makeId = (p = 'w') => p + '_' + crypto.randomBytes(4).toString('hex');
 const randomPin = () => Array.from({ length: 6 }, () => crypto.randomInt(10)).join('');
 
 const btn = (label, icon, action, extra = {}) => ({ label, icon, action, ...extra });
+
+/** The page of shortcuts for the computer's own system: Windows keys and tools, or their Mac equivalents. */
+function systemPage() {
+  if (IS_MAC) {
+    return {
+      name: 'Mac',
+      buttons: [
+        btn('Force Quit', 'lucide:activity', { type: 'hotkey', keys: 'cmd+alt+esc' }),
+        btn('Mission', 'lucide:layout-grid', { type: 'hotkey', keys: 'ctrl+up' }),
+        btn('Screenshot', 'lucide:scissors', { type: 'hotkey', keys: 'cmd+shift+4' }),
+        btn('Switch app', 'lucide:app-window', { type: 'hotkey', keys: 'cmd+tab' }),
+        btn('Finder', 'lucide:folder', { type: 'launch', target: 'Finder', args: [] }),
+        btn('Spotlight', 'lucide:search', { type: 'hotkey', keys: 'cmd+space' }),
+        btn('Calculator', 'lucide:calculator', { type: 'launch', target: 'Calculator', args: [] }),
+        btn('Settings', 'lucide:settings', { type: 'launch', target: 'System Settings', args: [] }),
+      ],
+    };
+  }
+  return {
+    name: 'Windows',
+    buttons: [
+      btn('Task Mgr', 'lucide:activity', { type: 'hotkey', keys: 'ctrl+shift+esc' }),
+      btn('Desktop', 'lucide:monitor', { type: 'hotkey', keys: 'win+d' }),
+      btn('Snip', 'lucide:scissors', { type: 'hotkey', keys: 'win+shift+s' }),
+      btn('Alt+Tab', 'lucide:app-window', { type: 'hotkey', keys: 'alt+tab' }),
+      btn('Explorer', 'lucide:folder', { type: 'hotkey', keys: 'win+e' }),
+      btn('Game Bar', 'lucide:gamepad-2', { type: 'hotkey', keys: 'win+g' }),
+      btn('Calculator', 'lucide:calculator', { type: 'launch', target: 'calc.exe', args: [] }),
+      btn('Settings', 'lucide:settings', { type: 'hotkey', keys: 'win+i' }),
+    ],
+  };
+}
+
+function powerPage() {
+  if (IS_MAC) {
+    return {
+      name: 'Power',
+      buttons: [
+        btn('Lock', 'lucide:lock', { type: 'lock' }),
+        btn('Sleep', 'lucide:moon', { type: 'command', cmd: 'pmset sleepnow' }, { confirm: true }),
+        btn('Restart', 'lucide:rotate-cw', { type: 'command', cmd: "osascript -e 'tell app \"System Events\" to restart'" }, { confirm: true, color: '#f59e0b' }),
+        btn('Shut down', 'lucide:power', { type: 'command', cmd: "osascript -e 'tell app \"System Events\" to shut down'" }, { confirm: true, color: '#e5484d' }),
+      ],
+    };
+  }
+  return {
+    name: 'Power',
+    buttons: [
+      btn('Lock', 'lucide:lock', { type: 'lock' }),
+      btn('Sleep', 'lucide:moon', { type: 'command', cmd: 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0' }, { confirm: true }),
+      btn('Hibernate', 'lucide:moon-star', { type: 'command', cmd: 'shutdown /h' }, { confirm: true }),
+      btn('Restart', 'lucide:rotate-cw', { type: 'command', cmd: 'shutdown /r /t 5' }, { confirm: true, color: '#f59e0b' }),
+      btn('Shut down', 'lucide:power', { type: 'command', cmd: 'shutdown /s /t 5' }, { confirm: true, color: '#e5484d' }),
+    ],
+  };
+}
 
 function defaultPages() {
   return [
@@ -21,19 +78,7 @@ function defaultPages() {
         btn('YouTube', 'brand:youtube', { type: 'url', url: 'https://www.youtube.com' }, { color: '#e5484d' }),
       ],
     },
-    {
-      name: 'Windows',
-      buttons: [
-        btn('Task Mgr', 'lucide:activity', { type: 'hotkey', keys: 'ctrl+shift+esc' }),
-        btn('Desktop', 'lucide:monitor', { type: 'hotkey', keys: 'win+d' }),
-        btn('Snip', 'lucide:scissors', { type: 'hotkey', keys: 'win+shift+s' }),
-        btn('Alt+Tab', 'lucide:app-window', { type: 'hotkey', keys: 'alt+tab' }),
-        btn('Explorer', 'lucide:folder', { type: 'hotkey', keys: 'win+e' }),
-        btn('Game Bar', 'lucide:gamepad-2', { type: 'hotkey', keys: 'win+g' }),
-        btn('Calculator', 'lucide:calculator', { type: 'launch', target: 'calc.exe', args: [] }),
-        btn('Settings', 'lucide:settings', { type: 'hotkey', keys: 'win+i' }),
-      ],
-    },
+    systemPage(),
     {
       name: 'Stream',
       buttons: [
@@ -47,16 +92,7 @@ function defaultPages() {
         btn('Clip', 'lucide:film', { type: 'hotkey', keys: 'ctrl+alt+f20' }),
       ],
     },
-    {
-      name: 'Power',
-      buttons: [
-        btn('Lock', 'lucide:lock', { type: 'lock' }),
-        btn('Sleep', 'lucide:moon', { type: 'command', cmd: 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0' }, { confirm: true }),
-        btn('Hibernate', 'lucide:moon-star', { type: 'command', cmd: 'shutdown /h' }, { confirm: true }),
-        btn('Restart', 'lucide:rotate-cw', { type: 'command', cmd: 'shutdown /r /t 5' }, { confirm: true, color: '#f59e0b' }),
-        btn('Shut down', 'lucide:power', { type: 'command', cmd: 'shutdown /s /t 5' }, { confirm: true, color: '#e5484d' }),
-      ],
-    },
+    powerPage(),
   ];
 }
 

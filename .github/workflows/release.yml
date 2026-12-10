@@ -67,3 +67,48 @@ jobs:
             echo "$names" | grep -qxF "$f" || { echo "::error::$f is missing from release $GITHUB_REF_NAME"; missing=1; }
           done
           exit $missing
+
+  # The Mac app is built after the Windows release exists, then its files are added to the same release.
+  mac:
+    needs: windows
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set app version from the tag
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+      - name: Test
+        run: npm test
+      # Not signed with an Apple developer certificate: the app is signed ad-hoc (tools/adhoc-sign.js) and updates itself
+      # (src/mac/update.js) from mac-update.json, so electron-updater's latest-mac.yml is not used.
+      - name: Build the Mac app
+        run: npx --yes electron-builder --mac --publish never
+      - name: Write the update manifest
+        run: node tools/mac-manifest.js
+      - name: Publish the Mac files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          gh release view "$GITHUB_REF_NAME" >/dev/null
+          # the downloads first and mac-update.json last, so an app checking for updates never finds a manifest
+          # that points at a file which is not there yet
+          gh release upload "$GITHUB_REF_NAME" "dist/Alun-$v-mac-arm64.zip" "dist/Alun-$v-mac-x64.zip" "dist/Alun-$v-mac-arm64.dmg" "dist/Alun-$v-mac-x64.dmg" install-mac.sh --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/mac-update.json --clobber
+      - name: Check the release has every Mac file
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          names=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          echo "$names"
+          missing=0
+          for f in mac-update.json install-mac.sh "Alun-$v-mac-arm64.zip" "Alun-$v-mac-x64.zip" "Alun-$v-mac-arm64.dmg" "Alun-$v-mac-x64.dmg"; do
+            echo "$names" | grep -qxF "$f" || { echo "::error::$f is missing from release $GITHUB_REF_NAME"; missing=1; }
+          done
+          exit $missing

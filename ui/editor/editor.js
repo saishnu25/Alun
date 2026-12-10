@@ -28,7 +28,8 @@ const api = (method, path, body) => fetch(path, {
 }).then((r) => r.json());
 
 /* ---------- state ---------- */
-let S = null;                 // { settings, layout, info, status }
+let S = null;                 // { settings, layout, info, status, platform }
+const isMac = () => !!(S && S.platform === 'darwin');
 let orient = 'landscape';
 let profileId = null;
 let selId = null;
@@ -581,12 +582,12 @@ function renderDeckProps(R, w, touch) {
   if (a.type === 'hotkey') {
     const inp = textIn(a.keys, (v) => { a.keys = v; save(); }, 'e.g. ctrl+shift+m');
     const rec = el('button', { class: 'btn sm', onclick: () => recordCombo(rec, inp, (v) => { a.keys = v; save(); }) }, 'Record');
-    card.append(row('Keys', inp, rec), el('div', { class: 'help' }, 'Names: ctrl, shift, alt, win, enter, esc, tab, space, f1–f24, letters, digits'));
+    card.append(row('Keys', inp, rec), el('div', { class: 'help' }, isMac() ? 'Names: ctrl, shift, alt (Option), cmd, enter, esc, tab, space, f1–f20, letters, digits. Macs need Alun allowed under Privacy & Security > Accessibility.' : 'Names: ctrl, shift, alt, win, enter, esc, tab, space, f1–f24, letters, digits'));
   } else if (a.type === 'media') { if (!a.key) a.key = 'play_pause'; card.append(row('Key', selectIn(MEDIA, a.key, (v) => { a.key = v; save(); }))); }
   else if (a.type === 'text') card.append(row('Text', textIn(a.text, (v) => { a.text = v; save(); })));
   else if (a.type === 'url') card.append(row('URL', textIn(a.url, (v) => { a.url = v; save(); }, 'https://…')));
-  else if (a.type === 'launch') card.append(row('Path', textIn(a.target, (v) => { a.target = v; save(); }, 'C:\\Program Files\\App\\app.exe'), window.alunNative ? el('button', { class: 'btn sm', title: 'Choose a file', onclick: async () => { const p = await window.alunNative.pickFile(); if (!p) return; a.target = p; if (!b.label || b.label === 'Button') b.label = p.split(/[\\/]/).pop().replace(/\.[^.]+$/, ''); rerender(); } }, 'Browse…') : null), row('Args', textIn(joinArgs(a.args), (v) => { a.args = splitArgs(v); save(); }, 'optional')));
-  else if (a.type === 'command') card.append(row('Command', textIn(a.cmd, (v) => { a.cmd = v; save(); }, 'shutdown /s /t 5')));
+  else if (a.type === 'launch') card.append(row('Path', textIn(a.target, (v) => { a.target = v; save(); }, isMac() ? 'Calculator, or /Applications/App.app' : 'C:\\Program Files\\App\\app.exe'), window.alunNative ? el('button', { class: 'btn sm', title: 'Choose a file', onclick: async () => { const p = await window.alunNative.pickFile(); if (!p) return; a.target = p; if (!b.label || b.label === 'Button') b.label = p.split(/[\\/]/).pop().replace(/\.[^.]+$/, ''); rerender(); } }, 'Browse…') : null), row('Args', textIn(joinArgs(a.args), (v) => { a.args = splitArgs(v); save(); }, 'optional')));
+  else if (a.type === 'command') card.append(row('Command', textIn(a.cmd, (v) => { a.cmd = v; save(); }, isMac() ? 'pmset sleepnow' : 'shutdown /s /t 5')));
   const result = el('span', { class: 'small' });
   card.append(el('div', { class: 'btns' },
     el('button', { class: 'btn', onclick: async () => { result.textContent = '…'; clearTimeout(saveT); await api('PUT', '/api/layout', S.layout); const r = await api('POST', '/api/test-action', { action: a }); result.textContent = r.ok ? 'Ran ✓' : '✗ ' + r.err; } }, 'Test on this PC'), result),
@@ -605,7 +606,7 @@ function recordCombo(btn, input, on) {
   const handler = (e) => {
     e.preventDefault(); e.stopPropagation();
     if (/^(Control|Shift|Alt|Meta)(Left|Right)$/.test(e.code)) return;
-    const mods = [e.ctrlKey && 'ctrl', e.shiftKey && 'shift', e.altKey && 'alt', e.metaKey && 'win'].filter(Boolean);
+    const mods = [e.ctrlKey && 'ctrl', e.shiftKey && 'shift', e.altKey && 'alt', e.metaKey && (isMac() ? 'cmd' : 'win')].filter(Boolean);
     let k = CODE_NAMES[e.code] || (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d+$/.test(e.code) ? e.code.toLowerCase() : null);
     window.removeEventListener('keydown', handler, true); btn.textContent = 'Record';
     if (!k) return;
@@ -684,7 +685,7 @@ function renderSettings() {
     el('div', { class: 'sec' }, el('h3', {}, 'General'),
       row('Temperature', selectIn([['C', '°C'], ['F', '°F']], st.tempUnit, (v) => { saveSettings({ tempUnit: v }, true); units.temp = v; renderCanvas(); })),
       row('Update rate', selectIn([[500, 'Fast (0.5 s)'], [1000, 'Normal (1 s)'], [2000, 'Relaxed (2 s)']], st.interval, (v) => saveSettings({ interval: +v }, true))),
-      check('Start Alun when Windows starts', st.startWithWindows, (v) => saveSettings({ startWithWindows: v }, true)),
+      check(isMac() ? 'Open Alun when I log in' : 'Start Alun when Windows starts', st.startWithWindows, (v) => saveSettings({ startWithWindows: v }, true)),
       check('Keep running in the tray when I close the window', st.closeToTray, (v) => saveSettings({ closeToTray: v }, true)),
       el('div', { class: 'help' }, 'Off (default): closing the window quits Alun completely. The device only works while Alun is running. Tray → Quit always exits everything.'),
       check('Icons only in the top bar (hover an icon to see its name)', st.compactTabs, (v) => { saveSettings({ compactTabs: v }, true); applyTabsMode(); }),
@@ -742,7 +743,7 @@ async function renderUpdates() {
   if (!updState) updState = await u.get();
   const s = updState || { state: 'dev' };
   const line = {
-    dev: 'Running from source: update by pulling the latest files from GitHub and starting Alun again. The installed app (setup .exe) updates itself.',
+    dev: 'Running from source: update by pulling the latest files from GitHub and starting Alun again. The installed app updates itself.',
     idle: 'Not checked yet this session.',
     checking: 'Checking for updates\u2026',
     uptodate: `You are on the latest version${s.latest ? ' (v' + s.latest + ')' : ''}.`,
@@ -796,7 +797,7 @@ async function renderHelper() {
     msg.textContent = r.ok ? 'Done.' : (r.err || 'Failed');
     renderHelper();
   };
-  if (!h.supported) { box.append(el('div', { class: 'help' }, 'Sensor helper is Windows-only.')); return; }
+  if (!h.supported) { box.append(el('div', { class: 'help' }, isMac() ? 'Reading temperatures, fans and FPS is not available on a Mac yet. CPU use, memory, disk and network all work.' : 'Sensor helper is Windows-only.')); return; }
   const state = h.running ? `Running${h.admin ? ' (administrator)' : ', NOT elevated, so some sensors are missing'}${h.version ? ' · v' + h.version : ''}`
     : h.installed ? (waiting ? 'Starting…' : 'Installed but not running') : h.bundled ? 'Not installed yet' : 'Helper not built yet';
   box.append(
@@ -823,6 +824,10 @@ let connectSeq = 0;
 /* the four lines under Live status; redrawn on every stats message while the Connect tab is open */
 const statusDot = (ok) => el('span', { class: 'dot ' + (ok ? 'ok' : 'bad') });
 function liveStatusRows(stt) {
+  if (isMac()) return [
+    el('div', {}, statusDot(stt.devices > 0), `${stt.devices || 0} device(s) connected`),
+    el('div', {}, statusDot(true), 'CPU, memory, disk and network are live. Temperatures and GPU data are not available on a Mac yet.'),
+  ];
   return [
     el('div', {}, statusDot(stt.devices > 0), `${stt.devices || 0} device(s) connected`),
     el('div', {}, statusDot(stt.lhm), stt.lhm ? (stt.source === 'helper' ? 'Built-in sensor helper running' : 'Using LibreHardwareMonitor app (fallback)') : 'No sensor source (install the helper in Settings for CPU temp and extra sensors)'),

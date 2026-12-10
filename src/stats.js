@@ -2,6 +2,7 @@
 const os = require('os');
 const fs = require('fs');
 const { execFile } = require('child_process');
+const { IS_WIN, IS_MAC } = require('./platform');
 
 let si = null;
 try { si = require('systeminformation'); } catch { si = null; }
@@ -38,6 +39,9 @@ class Stats {
     this.net = { up: 0, down: 0 };
     this.netTimer = null;
     this.defaultIface = null;
+    // macOS fills spare memory with caches, so os.freemem() makes a Mac look full; vm_stat tells the truth
+    this.macMem = IS_MAC ? new (require('./mac/mem').MacMemory)() : null;
+    if (this.macMem) this.macMem.start();
   }
 
   startNet() {
@@ -53,6 +57,8 @@ class Stats {
     };
     this.netTimer = setTimeout(tick, 0);
   }
+
+  close() { this.stopNet(); if (this.macMem) this.macMem.stop(); }
 
   stopNet() { this.netGen = (this.netGen || 0) + 1; clearTimeout(this.netTimer); this.netTimer = null; }
 
@@ -94,17 +100,18 @@ class Stats {
     const c = this.cpuLoad();
     const cpu = {
       load: c.load, cores: c.cores,
-      freq: (L.cpu && L.cpu.freq) || c.speed,
+      freq: (L.cpu && L.cpu.freq) || c.speed || null, // Apple Silicon reports 0
       temp: L.cpu ? L.cpu.temp : null,
       power: L.cpu ? L.cpu.power : null,
       name: L.cpu ? L.cpu.name : null,
     };
-    const total = os.totalmem(), free = os.freemem();
+    const total = os.totalmem();
+    const free = this.macMem && this.macMem.available != null ? this.macMem.available : os.freemem();
     const ram = { used: total - free, total, pct: ((total - free) / total) * 100 };
 
     let diskPct = null;
     try {
-      const root = process.platform === 'win32' ? (process.env.SystemDrive || 'C:') + '\\' : '/';
+      const root = IS_WIN ? (process.env.SystemDrive || 'C:') + '\\' : '/';
       const s = fs.statfsSync(root);
       diskPct = s.blocks ? ((s.blocks - s.bavail) / s.blocks) * 100 : null;
     } catch {}

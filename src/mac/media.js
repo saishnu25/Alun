@@ -1,0 +1,134 @@
+'use strict';
+/* "Now playing" on a Mac. macOS has no public way to read what any app is playing, so this talks to the two players that
+   can be asked directly, Spotify and Apple Music, through AppleScript. Browsers and other players are not shown.
+   A player is only asked when it is running, so Alun never launches one. The first time, macOS asks whether Alun may
+   control it. */
+const { execFile } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { runOsa } = require('./osa');
+const { mediaKeyScript, NX } = require('./keys');
+
+const SEP = '\u001f';
+const PLAYERS = ['Spotify', 'Music'];
+
+/** Which of the players are running right now (a program that is not running is never asked, so it is never launched). */
+function runningPlayers() {
+  return new Promise((resolve) => {
+    execFile('ps', ['-axco', 'comm'], { timeout: 3000, maxBuffer: 4e6 }, (err, out) => {
+      if (err) return resolve([]);
+      const names = new Set(String(out).split('\n').map((s) => s.trim()));
+      resolve(PLAYERS.filter((p) => names.has(p)));
+    });
+  });
+}
+
+// the little bit that differs between the two players
+const SPEC = {
+  Spotify: { state: 'player state as text', dur: '(round (duration of t))', id: 'id of t', ok: 'st is not "stopped"' },
+  Music: { state: 'player state as text', dur: '(round ((duration of t) * 1000))', id: 'persistent ID of t', ok: 'st is "playing" or st is "paused"' },
+};
+
+/** AppleScript that prints one line per running player: app, state, title, artist, album, length (ms), position (ms), id. */
+function pollScript(apps) {
+  const blocks = apps.map((app) => {
+    const s = SPEC[app];
+    return [
+      'try',
+      `  tell application "${app}"`,
+      `    set st to (${s.state})`,
+      `    if ${s.ok} then`,
+      '      set t to current track',
+      `      set out to out & "${app}" & d & st & d & (name of t) & d & (artist of t) & d & (album of t) & d & (${s.dur} as text) & d & ((round ((player position) * 1000)) as text) & d & (${s.id} as text) & linefeed`,
+      '    end if',
+      '  end tell',
+      'end try',
+    ].join('\n');
+  });
+  return { lang: 'AppleScript', source: ['set d to character id 31', 'set out to ""', ...blocks, 'return out'].join('\n') };
+}
+
+/** The script's output -> what Alun's Media widget expects, choosing the player that is actually playing. */
+function parsePoll(text) {
+  const rows = String(text || '').split('\n').map((l) => l.split(SEP)).filter((f) => f.length >= 8);
+  if (!rows.length) return null;
+  const pick = rows.find((f) => f[1].trim() === 'playing') || rows[0];
+  const [app, st, title, artist, album, dur, pos, id] = pick;
+  const d = Math.max(0, Number(dur) || 0);
+  return {
+    key: `${app}|${id.trim()}|${title}|${artist}`,
+    app, title, artist, album,
+    status: st.trim() === 'playing' ? 'playing' : 'paused',
+    pos: Math.max(0, Number(pos) || 0), dur: d, rate: 1,
+    seek: d > 0, prev: true, next: true, toggle: true,
+  };
+}
+
+const sniffMime = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif' : null);
+
+class MacProvider {
+  constructor() { this.current = null; }
+  get available() { return true; }
+
+  async poll() {
+    const apps = await runningPlayers();
+    if (!apps.length) { this.current = null; return null; }
+    const m = parsePoll(await runOsa(pollScript(apps)));
+    this.current = m ? { app: m.app } : null;
+    return m;
+  }
+
+  async art() {
+    const app = this.current && this.current.app;
+    if (app === 'Spotify') {
+      const url = (await runOsa({ lang: 'AppleScript', source: 'tell application "Spotify" to artwork url of current track' })).trim();
+      let host = '';
+      try { const u = new URL(url); if (u.protocol === 'https:') host = u.hostname; } catch {}
+      if (!/(^|\.)scdn\.co$/.test(host)) return { err: 'no cover art for this track' };
+      const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      if (!r.ok) return { err: `cover art download failed (${r.status})` };
+      const b = Buffer.from(await r.arrayBuffer());
+      const mime = sniffMime(b);
+      return mime && b.length < 4e6 ? { mime, data: b.toString('base64') } : { err: 'unreadable cover art' };
+    }
+    if (app === 'Music') {
+      const file = path.join(os.tmpdir(), `alun-cover-${process.pid}`);
+      const lit = file.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      await runOsa({ lang: 'AppleScript', source: [
+        'tell application "Music" to set a to (raw data of artwork 1 of current track)',
+        `set f to open for access POSIX file "${lit}" with write permission`,
+        'try',
+        '  set eof f to 0',
+        '  write a to f',
+        'end try',
+        'close access f',
+      ].join('\n') });
+      try {
+        const b = fs.readFileSync(file);
+        const mime = sniffMime(b);
+        return mime && b.length < 4e6 ? { mime, data: b.toString('base64') } : { err: 'unreadable cover art' };
+      } finally { try { fs.unlinkSync(file); } catch {} }
+    }
+    return { err: 'nothing playing' };
+  }
+
+  async control(cmd) {
+    const app = this.current && this.current.app;
+    const verb = { toggle: 'playpause', next: 'next track', prev: 'previous track' }[cmd];
+    if (!verb) throw new Error('unknown command');
+    // a player Alun can see is asked directly; with none running, the system media key goes to whichever app owns it
+    if (app) return void (await runOsa({ lang: 'AppleScript', source: `tell application "${app}" to ${verb}` }));
+    await runOsa(mediaKeyScript(NX[cmd === 'toggle' ? 'play_pause' : cmd]));
+  }
+
+  async seek(ms) {
+    const app = this.current && this.current.app;
+    if (!app) throw new Error('nothing playing');
+    await runOsa({ lang: 'AppleScript', source: `tell application "${app}" to set player position to ${(Math.max(0, ms) / 1000).toFixed(3)}` });
+  }
+
+  close() { this.current = null; }
+}
+
+module.exports = { MacProvider, pollScript, parsePoll, runningPlayers };

@@ -1,0 +1,160 @@
+'use strict';
+// Tests for the macOS support. Everything that builds scripts or reads text runs on any OS; the checks that need a real
+// Mac (compiling the scripts with Apple's osacompile) run only there.  node tests/mac.js
+const assert = require('assert');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const K = require('../src/mac/keys');
+const { parseVmStat } = require('../src/mac/mem');
+const { pollScript, parsePoll } = require('../src/mac/media');
+const U = require('../src/mac/update');
+
+(async () => {
+  /* ---- key combinations ---- */
+  assert.deepStrictEqual(K.parseMacCombo('cmd+shift+4'), { mods: ['command', 'shift'], code: 21 });
+  assert.deepStrictEqual(K.parseMacCombo('win+d'), { mods: ['command'], code: 2 }, 'win means Command');
+  assert.deepStrictEqual(K.parseMacCombo('ctrl+alt+f13'), { mods: ['control', 'option'], code: 105 });
+  assert.deepStrictEqual(K.parseMacCombo('Ctrl + Up'), { mods: ['control'], code: 126 });
+  assert.strictEqual(K.parseMacCombo('esc').code, 53);
+  assert.throws(() => K.parseMacCombo(''), /no keys/);
+  assert.throws(() => K.parseMacCombo('cmd'), /add a key/);
+  assert.throws(() => K.parseMacCombo('cmd+a+b'), /only one key/);
+  assert.throws(() => K.parseMacCombo('printscreen'), /Mac keyboard/);
+  assert.throws(() => K.parseMacCombo('f22'), /F1 to F20/);
+  assert.throws(() => K.parseMacCombo('cmd+nope'), /unknown key/);
+  assert.strictEqual(K.keyScript('cmd+shift+4').source, 'tell application "System Events" to key code 21 using {command down, shift down}');
+  assert.strictEqual(K.keyScript('esc').source, 'tell application "System Events" to key code 53');
+  assert.strictEqual(K.lockScript().source, 'tell application "System Events" to key code 12 using {control down, command down}');
+  // every letter and digit has a code, and no two keys share one
+  const seen = new Set();
+  for (const c of 'abcdefghijklmnopqrstuvwxyz0123456789') { const { code } = K.parseMacCombo(c); assert(!seen.has(code), 'duplicate code for ' + c); seen.add(code); }
+
+  /* ---- typing text: quotes, backslashes and new lines cannot break out of the script ---- */
+  assert.strictEqual(K.textScript('hi').source, 'tell application "System Events" to keystroke "hi"');
+  assert.strictEqual(K.textScript('a"b\\c').source, 'tell application "System Events" to keystroke "a\\"b\\\\c"');
+  assert.strictEqual(K.textScript('x\ny').source, 'tell application "System Events" to keystroke "x" & return & "y"');
+  const lit = K.textScript('" & (do shell script "x") & "').source.replace('tell application "System Events" to keystroke ', '');
+  assert.strictEqual(lit.replace(/\\./g, '').split('"').length - 1, 2, 'an injected quote cannot end the text early');
+
+  /* ---- media keys ---- */
+  assert.strictEqual(K.mediaScript('play_pause').lang, 'JavaScript');
+  assert(K.mediaScript('next').source.includes('(17 << 16)') && K.mediaScript('prev').source.includes('(18 << 16)'));
+  assert(K.mediaScript('vol_up').source.includes('+ 6.25') && K.mediaScript('vol_down').source.includes('+ -6.25'));
+  assert(K.mediaScript('mute').source.includes('output muted'));
+  assert.throws(() => K.mediaScript('stop'), /not available/);
+
+  /* ---- memory ---- */
+  const vm = `Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               10000.
+Pages active:                            200000.
+Pages inactive:                           50000.
+Pages speculative:                         2000.
+Pages purgeable:                           8000.
+Pages wired down:                         90000.`;
+  assert.strictEqual(parseVmStat(vm), (10000 + 50000 + 2000 + 8000) * 16384);
+  assert.strictEqual(parseVmStat(''), 0);
+
+  /* ---- now playing ---- */
+  const S = '\u001f';
+  const row = (app, st, id) => [app, st, 'Song', 'Band', 'Album', '200000', '5000', id].join(S);
+  const one = parsePoll(row('Spotify', 'playing', 'spotify:track:1') + '\n');
+  assert.strictEqual(one.status, 'playing'); assert.strictEqual(one.title, 'Song'); assert.strictEqual(one.dur, 200000); assert.strictEqual(one.pos, 5000); assert.strictEqual(one.seek, true);
+  const two = parsePoll(row('Spotify', 'paused', 'a') + '\n' + row('Music', 'playing', 'b') + '\n');
+  assert.strictEqual(two.app, 'Music', 'the player that is playing wins');
+  assert.strictEqual(parsePoll(''), null);
+  assert.strictEqual(parsePoll('garbage'), null);
+  assert.strictEqual(parsePoll(row('Music', 'paused', 'c') + '\n').status, 'paused');
+  const ps = pollScript(['Spotify', 'Music']).source;
+  assert(ps.includes('tell application "Spotify"') && ps.includes('tell application "Music"'));
+  assert(!pollScript(['Music']).source.includes('Spotify'), 'only running players are asked, so none is ever launched');
+
+  /* ---- updates ---- */
+  assert(U.cmpVersion('1.10.0', '1.9.0') > 0 && U.cmpVersion('1.4.0', '1.4.0') === 0 && U.cmpVersion('1.3.3', '1.4.0') < 0);
+  const man = { version: '1.4.0', files: { arm64: { name: 'Alun-1.4.0-mac-arm64.zip', sha512: 'QUJD', size: 3 }, x64: { name: 'Alun-1.4.0-mac-x64.zip', sha512: 'QUJD', size: 3 } } };
+  assert.strictEqual(U.pickFile(man, 'arm64').url, 'https://github.com/saishnu25/Alun/releases/download/v1.4.0/Alun-1.4.0-mac-arm64.zip');
+  assert.strictEqual(U.pickFile(man, 'x64').name, 'Alun-1.4.0-mac-x64.zip');
+  assert.strictEqual(U.pickFile(man, 'ppc'), null);
+  assert.strictEqual(U.pickFile({ ...man, files: { arm64: { ...man.files.arm64, name: '../../evil.zip' } } }, 'arm64'), null, 'a file name that is not ours is refused');
+  assert.strictEqual(U.pickFile({ ...man, files: { arm64: { ...man.files.x64 } } }, 'arm64'), null, 'the wrong chip is refused');
+  assert.strictEqual(U.pickFile({ ...man, files: { arm64: { ...man.files.arm64, sha512: 'bad checksum!' } } }, 'arm64'), null);
+  assert.strictEqual(U.bundlePath('/Applications/Alun.app/Contents/MacOS/Alun'), '/Applications/Alun.app');
+  assert.strictEqual(U.bundlePath('C:\\x\\electron.exe'), null);
+
+  // the swap script is valid shell even for awkward folder names, and only reopens Alun when asked to
+  const awkward = { pid: 1234, app: "/Users/o'brien/My Apps/Alun.app", staged: "/Users/o'brien/My Apps/.Alun-update-1.4.0/Alun.app", stageDir: "/Users/o'brien/My Apps/.Alun-update-1.4.0" };
+  const sc = U.swapScript(awkward);
+  assert(sc.includes("'/Users/o'\\''brien/My Apps/Alun.app'") && sc.includes('kill -0 1234') && sc.includes('/usr/bin/open "$APP"'));
+  assert(!U.swapScript({ ...awkward, relaunch: false }).includes('/usr/bin/open'));
+  const f = path.join(os.tmpdir(), `alun-swap-${process.pid}.sh`);
+  fs.writeFileSync(f, sc);
+  const sh = spawnSync('sh', ['-n', f], { encoding: 'utf8' });
+  if (!sh.error) assert.strictEqual(sh.status, 0, 'swap script has a shell syntax error: ' + sh.stderr);
+  fs.unlinkSync(f);
+
+  // a whole update with a fake network: a good download becomes "ready", a damaged one is thrown away
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'alun-mac-'));
+  const exe = root.replace(/\\/g, '/') + '/Alun.app/Contents/MacOS/Alun'; // forward slashes: the app path is a Mac path, even when this runs on Windows
+  fs.mkdirSync(path.dirname(exe), { recursive: true });
+  const zipBytes = crypto.randomBytes(4096);
+  const sum = crypto.createHash('sha512').update(zipBytes).digest('base64');
+  const manifest = { version: '1.4.0', files: { arm64: { name: 'Alun-1.4.0-mac-arm64.zip', sha512: sum, size: zipBytes.length }, x64: { name: 'Alun-1.4.0-mac-x64.zip', sha512: sum, size: zipBytes.length } } };
+  const calls = [];
+  const exec = async (cmd, args) => {
+    calls.push(path.basename(cmd));
+    if (/ditto$/.test(cmd)) fs.mkdirSync(path.join(args[3], 'Alun.app', 'Contents', 'MacOS'), { recursive: true });
+  };
+  const makeFetch = (bytes, status = 200) => async (url) => {
+    if (url.endsWith('mac-update.json')) return new Response(JSON.stringify(manifest), { status: 200 });
+    return new Response(bytes, { status, headers: { 'content-length': String(bytes.length) } });
+  };
+  const run = async (opts) => {
+    const states = [];
+    const u = new U.MacUpdater({ version: '1.3.3', arch: 'arm64', execPath: exe, tmpDir: root, exec, onState: (p) => states.push(p), ...opts });
+    await u.check();
+    return { u, states, last: states[states.length - 1] };
+  };
+  let r = await run({ fetch: makeFetch(zipBytes) });
+  assert.strictEqual(r.last.state, 'ready', JSON.stringify(r.last)); assert.strictEqual(r.last.latest, '1.4.0');
+  assert(r.states.some((s) => s.state === 'downloading'));
+  assert.deepStrictEqual(calls.map((c) => c), ['ditto', 'xattr', 'codesign']);
+  assert(r.u.staged && fs.existsSync(path.join(r.u.staged, 'Contents', 'MacOS')));
+  fs.rmSync(path.join(root, '.Alun-update-1.4.0'), { recursive: true, force: true });
+
+  r = await run({ fetch: makeFetch(crypto.randomBytes(4096)) });
+  assert.strictEqual(r.last.state, 'error'); assert(/checksum/.test(r.last.error), r.last.error);
+  assert(!fs.existsSync(path.join(root, '.Alun-update-1.4.0')), 'a damaged download leaves nothing behind');
+
+  r = await run({ version: '1.4.0', fetch: makeFetch(zipBytes) });
+  assert.strictEqual(r.last.state, 'uptodate');
+  r = await run({ fetch: async () => new Response('', { status: 404 }) });
+  assert.strictEqual(r.last.state, 'uptodate', 'no Mac release yet is not an error');
+  r = await run({ execPath: '/Volumes/Alun/Alun.app/Contents/MacOS/Alun', fetch: makeFetch(zipBytes) });
+  assert.strictEqual(r.last.state, 'error'); assert(/Applications/.test(r.last.error));
+  fs.rmSync(root, { recursive: true, force: true });
+
+  /* ---- on a real Mac: Apple's own compiler must accept every script we generate ---- */
+  if (process.platform === 'darwin') {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alun-osa-'));
+    const scripts = [K.keyScript('cmd+shift+4'), K.keyScript('ctrl+alt+f13'), K.textScript('He said "hi"\\\nnext'), K.lockScript(),
+      K.mediaScript('play_pause'), K.mediaScript('next'), K.mediaScript('prev'), K.mediaScript('vol_up'), K.mediaScript('vol_down'), K.mediaScript('mute')];
+    scripts.forEach((s, i) => {
+      const src = path.join(dir, `s${i}.${s.lang === 'JavaScript' ? 'js' : 'applescript'}`);
+      fs.writeFileSync(src, s.source);
+      const c = spawnSync('osacompile', ['-l', s.lang, '-o', path.join(dir, `s${i}.scpt`), src], { encoding: 'utf8' });
+      assert.strictEqual(c.status, 0, `osacompile rejected script ${i} (${s.source.split('\n')[0]}): ${c.stderr}`);
+    });
+    // the player scripts name apps that may not be installed here, so compile the same shape against Finder
+    const shape = pollScript(['Spotify']).source.replace(/Spotify/g, 'Finder');
+    fs.writeFileSync(path.join(dir, 'poll.applescript'), shape);
+    const c = spawnSync('osacompile', ['-o', path.join(dir, 'poll.scpt'), path.join(dir, 'poll.applescript')], { encoding: 'utf8' });
+    // Finder has no "player state", so only syntax errors count here, not missing terms
+    assert(!/Expected|syntax error/i.test(c.stderr), 'poll script syntax: ' + c.stderr);
+    fs.rmSync(dir, { recursive: true, force: true });
+    console.log('osacompile accepted all scripts');
+  }
+
+  console.log('MAC TESTS PASSED');
+})().catch((e) => { console.error(e); process.exit(1); });
