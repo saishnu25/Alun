@@ -340,24 +340,24 @@ function fitFrame() {
 
 /* each accent is a tonal pair of ONE hue: [main, lighter/softer tone], one pair for dark screens and one for light */
 const ACCENTS = [
-  { n: 'San Diego', dark: ['#6ea8fe', '#a8cbff'], light: ['#2563eb', '#6a9bf5'] },
-  { n: 'Santa Barbara', dark: ['#d97757', '#f0a487'], light: ['#c2512d', '#e0845e'] },
-  { n: 'Sonoma', dark: ['#5fbf8a', '#9ddcb9'], light: ['#1f8a55', '#5fb78a'] },
-  { n: 'Los Angeles', dark: ['#a78bfa', '#cbb9fd'], light: ['#6d4aff', '#a28bff'] },
-  { n: 'Carmel', dark: ['#d6d2c6', '#9a968b'], light: ['#3b3833', '#8a857a'] },
-  { n: 'Palm Springs', dark: ['#f472b6', '#f9b4d6'], light: ['#d02670', '#e86aa6'] },
-  { n: 'Laguna Beach', dark: ['#2dd4bf', '#93e9dd'], light: ['#0d8a7c', '#3fb0a2'] },
-  { n: 'Santa Monica', dark: ['#e9b44c', '#f3d28e'], light: ['#a86b12', '#cf9a3c'] },
+  { n: 'Bosphorus', dark: ['#6ea8fe', '#a8cbff'], light: ['#2563eb', '#6a9bf5'] },
+  { n: 'Coral Sea', dark: ['#d97757', '#f0a487'], light: ['#c2512d', '#e0845e'] },
+  { n: 'Ha Long Bay', dark: ['#5fbf8a', '#9ddcb9'], light: ['#1f8a55', '#5fb78a'] },
+  { n: 'Strait of Magellan', dark: ['#a78bfa', '#cbb9fd'], light: ['#6d4aff', '#a28bff'] },
+  { n: 'Dover Chalk', dark: ['#d6d2c6', '#9a968b'], light: ['#3b3833', '#8a857a'] },
+  { n: 'Great Barrier Reef', dark: ['#f472b6', '#f9b4d6'], light: ['#d02670', '#e86aa6'] },
+  { n: 'Raja Ampat', dark: ['#2dd4bf', '#93e9dd'], light: ['#0d8a7c', '#3fb0a2'] },
+  { n: 'Golden Horn', dark: ['#e9b44c', '#f3d28e'], light: ['#a86b12', '#cf9a3c'] },
 ];
 /* screen colours: Dark and Light, plus variations on each (base decides light or dark text, borders and accents) */
 const MODES = [
   { n: 'Dark', base: 'dark', bg: '#1c1b1a', card: '#2a2927', text: '#f1efe8' },
   { n: 'Light', base: 'light', bg: '#f5f3ec', card: '#ffffff', text: '#211f1c' },
-  { n: 'Santa Cruz', hint: 'Midnight ocean (dark)', base: 'dark', bg: '#101722', card: '#19232f', text: '#e6edf5' },
-  { n: 'Napa', hint: 'Wine cellar (dark)', base: 'dark', bg: '#1b1416', card: '#291e21', text: '#f4e8ea' },
-  { n: 'Big Bear', hint: 'Pine forest at night (dark)', base: 'dark', bg: '#121a16', card: '#1b2620', text: '#e7f0ea' },
-  { n: 'Malibu', hint: 'Warm sand (light)', base: 'light', bg: '#f6efe3', card: '#fffaf1', text: '#2b2118' },
-  { n: 'San Francisco', hint: 'Morning fog (light)', base: 'light', bg: '#edf0f3', card: '#ffffff', text: '#1c232b' },
+  { n: 'Mariana Trench', hint: 'Deep ocean at midnight (dark)', base: 'dark', bg: '#101722', card: '#19232f', text: '#e6edf5' },
+  { n: 'Red Sea', hint: 'Deep red water (dark)', base: 'dark', bg: '#1b1416', card: '#291e21', text: '#f4e8ea' },
+  { n: 'Milford Sound', hint: 'Dark green fjord (dark)', base: 'dark', bg: '#121a16', card: '#1b2620', text: '#e7f0ea' },
+  { n: 'Gold Coast', hint: 'Warm sand (light)', base: 'light', bg: '#f6efe3', card: '#fffaf1', text: '#2b2118' },
+  { n: 'Strait of Dover', hint: 'Morning fog over the channel (light)', base: 'light', bg: '#edf0f3', card: '#ffffff', text: '#1c232b' },
 ];
 function applyMode() {
   const th = S && S.layout.theme; if (!th) return;
