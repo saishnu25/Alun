@@ -26,8 +26,8 @@ function runningPlayers() {
 
 // the little bit that differs between the two players
 const SPEC = {
-  Spotify: { state: 'player state as text', dur: '(round (duration of t))', id: 'id of t', ok: 'st is not "stopped"' },
-  Music: { state: 'player state as text', dur: '(round ((duration of t) * 1000))', id: 'persistent ID of t', ok: 'st is "playing" or st is "paused"' },
+  Spotify: { state: 'player state as text', dur: '(round (duration of t))', id: 'id of t', ok: 'pst is not "stopped"' },
+  Music: { state: 'player state as text', dur: '(round ((duration of t) * 1000))', id: 'persistent ID of t', ok: 'pst is "playing" or pst is "paused"' },
 };
 
 /** AppleScript that prints one line per running player: app, state, title, artist, album, length (ms), position (ms), id. */
@@ -37,10 +37,10 @@ function pollScript(apps) {
     return [
       'try',
       `  tell application "${app}"`,
-      `    set st to (${s.state})`,
+      `    set pst to (${s.state})`,
       `    if ${s.ok} then`,
       '      set t to current track',
-      `      set out to out & "${app}" & d & st & d & (name of t) & d & (artist of t) & d & (album of t) & d & (${s.dur} as text) & d & ((round ((player position) * 1000)) as text) & d & (${s.id} as text) & linefeed`,
+      `      set out to out & "${app}" & d & pst & d & (name of t) & d & (artist of t) & d & (album of t) & d & (${s.dur} as text) & d & ((round ((player position) * 1000)) as text) & d & (${s.id} as text) & linefeed`,
       '    end if',
       '  end tell',
       'end try',
