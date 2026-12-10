@@ -53,6 +53,8 @@ jobs:
           lipo -archs "$app/Contents/MacOS/Alun"
           test -f "$app/Contents/Resources/licenses/Lucide-ISC.txt" || { echo "::error::licences missing from the app"; exit 1; }
           test ! -d "$app/Contents/Resources/helper" || { echo "::error::the Windows helper was packed into the Mac app"; exit 1; }
+      - name: Update an installed copy end to end
+        run: node tests/mac-e2e.js "dist/Alun-$(node -p "require('./package.json').version")-mac-arm64.zip"
       - name: Start the app and talk to it
         run: |
           app="$RUNNER_TEMP/check/Alun.app"
