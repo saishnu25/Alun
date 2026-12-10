@@ -101,6 +101,8 @@ Devices always connect over HTTPS, so what travels over your Wi-Fi (including th
 - **From source:** pull the latest files (keep `node_modules`) and start it again.
 - After an update that changes the sensor helper, press **Repair / update** in Settings > Hardware Sensors (Built-In) (one admin prompt).
 
+After an update, Alun shows a short "What's new" tour once, for releases that have something worth pointing out (small fixes stay quiet). Turn it off in Settings > Help > **Show what's new after updates**, or replay the latest one with the **What's new** button there.
+
 Your layouts and settings live in `%APPDATA%\Alun\config` and are never touched by updates.
 
 ## Publishing a release (maintainers)

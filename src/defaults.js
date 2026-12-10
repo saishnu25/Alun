@@ -103,6 +103,8 @@ function defaultSettings() {
     startWithWindows: false,
     closeToTray: false,
     tourSeen: false,
+    showWhatsNew: true,   // after an update, walk through what changed (once)
+    lastSeenVersion: '',  // the version the editor last showed its what's-new tour for
     compactTabs: false,
   };
 }

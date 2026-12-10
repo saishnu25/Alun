@@ -1,4 +1,5 @@
 import { startTour } from './tour.js';
+import { whatsNewSteps } from './whatsnew.js';
 import { TYPES, renderLayout, place, applyTheme, pushHistory, iconHtml } from '/shared/widgets.js';
 
 const [token, startTab] = location.hash.slice(1).split('/');
@@ -718,7 +719,11 @@ function renderSettings() {
         el('a', { class: 'btn sm', href: 'https://pawnio.eu', target: '_blank', rel: 'noreferrer' }, 'PawnIO'))),
     el('div', { class: 'sec', id: 'help-sec' }, el('h3', {}, 'Help'),
       el('div', { class: 'help' }, 'New here? A short guided tour of the editor, Connect and Settings.'),
-      el('div', { class: 'btns' }, el('button', { class: 'btn', onclick: () => runTour() }, ic('circle-help'), 'Take the tour')))
+      check("Show what's new after updates", S.settings.showWhatsNew !== false, (v) => saveSettings({ showWhatsNew: v }, true)),
+      el('div', { class: 'help' }, 'When Alun updates, a short tour points out what changed. Turn it off if you would rather not see it.'),
+      el('div', { class: 'btns' },
+        el('button', { class: 'btn', onclick: () => runTour() }, ic('circle-help'), 'Take the tour'),
+        el('button', { class: 'btn', onclick: () => { const st = whatsNewSteps('', S.version, { latestOnly: true }); if (st) runTour(st); } }, ic('sparkles'), "What's new")))
   );
   renderHelper();
   renderUpdates();
@@ -758,16 +763,18 @@ async function renderUpdates() {
 
 /* ---------- guided tour ---------- */
 let touring = false;
-function runTour() {
+function runTour(steps, after) {
   if (touring) return; touring = true;
   const tabNow = () => (document.querySelector('#tabs button.on') || {}).dataset.tab;
   const back = tabNow();
   startTour({
+    steps: steps || undefined,
     switchTab: (t) => { const b = document.querySelector(`#tabs button[data-tab=${t}]`); if (b && tabNow() !== t) { b.click(); return true; } return false; },
     onDone: () => {
       touring = false;
       if (!S.settings.tourSeen) saveSettings({ tourSeen: true }, true);
       const b = document.querySelector(`#tabs button[data-tab=${back || 'layout'}]`); if (b) b.click();
+      if (after) after();
     },
   });
 }
@@ -943,7 +950,7 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
 (async function boot() {
   setupPanels();
   $('#undo').onclick = undo; $('#redo').onclick = redo;
-  $('#tour-btn').onclick = runTour;
+  $('#tour-btn').onclick = () => runTour();
   if (!token) { document.body.innerHTML = '<p style="padding:30px">Open this editor from the Alun app.</p>'; return; }
   S = await api('GET', '/api/state');
   profileId = S.layout.activeProfile;
@@ -954,7 +961,12 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   renderAll();
   connectWs();
   if (startTab === 'settings') document.querySelector('#tabs button[data-tab=settings]').click();
-  if (!S.settings.tourSeen) setTimeout(runTour, 900);
+  // After an update: show what changed, once, unless the user turned that off. A brand-new install gets the normal tour instead.
+  const cur = S.version || '', fresh = !S.settings.tourSeen;
+  const news = !fresh && S.settings.showWhatsNew !== false && cur ? whatsNewSteps(S.settings.lastSeenVersion, cur) : null;
+  if (cur && S.settings.lastSeenVersion !== cur) saveSettings({ lastSeenVersion: cur }, true); // remembered even when switched off, so turning it on later doesn't replay old news
+  if (fresh) setTimeout(runTour, 900);
+  else if (news) setTimeout(() => runTour(news, offerHelperRepair), 900);
   else offerHelperRepair();
 })();
 

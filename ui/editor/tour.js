@@ -14,7 +14,7 @@ const STEPS = [
   { title: 'You are all set', text: 'Replay this tour any time with the ? button at the top, or from Settings, Help.' },
 ];
 
-export function startTour({ switchTab, onDone }) {
+export function startTour({ steps = STEPS, switchTab, onDone }) {
   const root = document.createElement('div');
   root.id = 'tour';
   root.innerHTML = '<div class="tour-block"></div><div class="tour-spot"></div><div class="tour-card" role="dialog" aria-modal="true" aria-live="polite"></div>';
@@ -38,7 +38,7 @@ export function startTour({ switchTab, onDone }) {
   }
 
   async function show() {
-    const my = ++token, s = STEPS[i];
+    const my = ++token, s = steps[i];
     if (s.tab) switchTab(s.tab);
     const t = s.target ? await waitFor(s.target) : [];
     if (my !== token) return;
@@ -47,10 +47,10 @@ export function startTour({ switchTab, onDone }) {
     const h = document.createElement('h3'); h.textContent = s.title;
     const p = document.createElement('p'); p.textContent = s.text;
     const dots = document.createElement('div'); dots.className = 'tour-dots';
-    STEPS.forEach((_, k) => { const d = document.createElement('i'); if (k === i) d.className = 'on'; dots.append(d); });
+    steps.forEach((_, k) => { const d = document.createElement('i'); if (k === i) d.className = 'on'; dots.append(d); });
     const btns = document.createElement('div'); btns.className = 'tour-btns';
     const mk = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; b.onclick = fn; return b; };
-    const last = i === STEPS.length - 1;
+    const last = i === steps.length - 1;
     if (!last) btns.append(mk('Skip', 'sm', () => end()));
     const sp = document.createElement('span'); sp.style.flex = '1'; btns.append(sp);
     if (i > 0) btns.append(mk('Back', 'sm', () => go(-1)));
@@ -96,17 +96,17 @@ export function startTour({ switchTab, onDone }) {
     card.style.cssText = `left:${left}px;top:${top}px;width:${cw}px`;
   }
 
-  const go = (d) => { i = Math.min(STEPS.length - 1, Math.max(0, i + d)); show(); };
+  const go = (d) => { i = Math.min(steps.length - 1, Math.max(0, i + d)); show(); };
   function end() {
     token++;
     window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', relayout);
     root.remove();
     onDone && onDone();
   }
-  const relayout = () => { const s = STEPS[i]; place(s.target ? visible(s.target) : [], s.side); };
+  const relayout = () => { const s = steps[i]; place(s.target ? visible(s.target) : [], s.side); };
   function onKey(e) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (i < STEPS.length - 1) go(1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (i < steps.length - 1) go(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); go(-1); }
   }
   window.addEventListener('keydown', onKey, true);

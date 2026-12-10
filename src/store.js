@@ -198,6 +198,8 @@ class Store extends EventEmitter {
     if ('startWithWindows' in s) out.startWithWindows = !!s.startWithWindows;
     if ('closeToTray' in s) out.closeToTray = !!s.closeToTray;
     if ('tourSeen' in s) out.tourSeen = !!s.tourSeen;
+    if ('showWhatsNew' in s) out.showWhatsNew = !!s.showWhatsNew;
+    if ('lastSeenVersion' in s) out.lastSeenVersion = /^\d+(\.\d+){0,2}$/.test(String(s.lastSeenVersion)) ? String(s.lastSeenVersion) : '';
     if ('compactTabs' in s) out.compactTabs = !!s.compactTabs;
     return out;
   }
