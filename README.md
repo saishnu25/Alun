@@ -2,7 +2,7 @@
 
 # Alun
 
-**Turn an old phone, tablet or any smart device into a live side screen and button deck for your Windows PC.**
+**Turn any current/old smart device (like a phone or tablet) into a live PC side screen (CPU/GPU/RAM/temps/FPS) and Stream Deck-style button deck with a drag-and-drop layout editor.**
 
 Alun shows your PC's CPU, GPU, RAM, network, disk, temperatures and in-game FPS on a phone, tablet or other smart device next to your
 monitor, and doubles as a Stream Deck-style grid of buttons (media keys, app launchers, hotkeys, power controls).
