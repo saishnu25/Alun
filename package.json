@@ -1,7 +1,7 @@
 {
   "name": "alun",
   "productName": "Alun",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "PC stats + stream-deck style controls for your phone, tablet or any smart device, with a built-in layout editor",
   "repository": "github:saishnu25/Alun",
   "main": "main.js",

@@ -68,3 +68,9 @@ The Alun logo was supplied by the project owner for use in this project.
 
 ---
 Alun itself is released under the MIT licence (see `LICENSE`).
+
+## jsQR (Apache-2.0)
+
+The device page reads the QR code from the phone's camera with **jsQR** (https://github.com/cozmo/jsQR, version 1.4.0),
+used unmodified as `ui/device/vendor/jsQR.js` (only on browsers without a built-in QR reader). Licence: Apache License 2.0,
+full text in `licenses/jsQR-Apache-2.0.txt`. Copyright Cosmo Wolfe.

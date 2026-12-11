@@ -16,6 +16,15 @@ let lastStats = null;
 let lastArt = null;        // cover art of what is playing (sent once per track)
 const units = { temp: 'C' };
 
+/* The QR code in the Alun app is <address>/#pin=<PIN>. A browser never sends what follows "#" to a server, so the PIN
+   stays on the device. Scanning with the phone's own camera opens the page with it; the in-page scanner reads it too. */
+function pinFromHash(h) { const m = /(?:^|[#&])pin=(\d{6,12})(?:&|$)/.exec(h || ''); return m ? m[1] : ''; }
+{
+  const p = pinFromHash(location.hash);
+  if (p) { pin = p; store.set('pin', p); }
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+
 const setOnline = (on) => $('#dot').classList.toggle('on', on);
 const currentOrient = () => (window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait');
 
@@ -45,7 +54,7 @@ function connect() {
   sock.onerror = () => sock.close();
 }
 
-function showLogin(err) { $('#login').hidden = false; $('#loginerr').textContent = err; }
+function showLogin(err) { $('#login').hidden = false; $('#loginerr').textContent = err; $('#sheet').hidden = true; }
 $('#loginform').addEventListener('submit', (e) => {
   e.preventDefault();
   pin = $('#pin').value.trim(); store.set('pin', pin); authFailed = false;
@@ -105,6 +114,96 @@ async function wake() { try { if (navigator.wakeLock) await navigator.wakeLock.r
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (!ws || ws.readyState > 1) connect(); } });
 document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone Safari only shows :active (the pressed look) when a touch listener exists
 ['gesturestart', 'gesturechange'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault()));
+
+/* ---------------- connection sheet ---------------- */
+function stateText() {
+  if (!pin) return 'Signed out';
+  return ws && ws.readyState === 1 ? 'Connected' : ws && ws.readyState === 0 ? 'Connecting…' : 'Offline';
+}
+function openSheet() {
+  $('#s-host').textContent = $('#host').textContent === 'Alun' ? '-' : $('#host').textContent;
+  $('#s-addr').textContent = location.host;
+  $('#s-state').textContent = stateText();
+  $('#sheet').hidden = false;
+}
+const closeSheet = () => { $('#sheet').hidden = true; };
+function disconnect() {
+  clearTimeout(retry);
+  pin = ''; store.set('pin', ''); authFailed = false;
+  if (ws) { const old = ws; ws = null; try { old.close(); } catch {} }
+  setOnline(false); $('#host').textContent = 'Alun';
+  showLogin('');
+}
+$('#gear').onclick = openSheet;
+$('#s-close').onclick = closeSheet;
+$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+$('#s-reconnect').onclick = () => { authFailed = false; closeSheet(); connect(); };
+$('#s-disconnect').onclick = disconnect;
+$('#s-scan').onclick = () => { closeSheet(); scan(); };
+$('#loginscan').onclick = () => scan();
+
+/* ---------------- QR scanner (camera) ---------------- */
+// A scanned address is only followed if it is on a local network and the person confirms it: a QR code can say anything.
+function isLocalHost(h) {
+  h = h.replace(/^\[|\]$/g, '').toLowerCase();
+  if (h === 'localhost' || h.endsWith('.local') || !h.includes('.') && !h.includes(':')) return true;
+  const m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h);
+  if (m) { const a = +m[1], b = +m[2]; return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254); }
+  return /^(fe80|fc|fd)/.test(h); // IPv6 link-local / private
+}
+function parseScan(text) {
+  let u; try { u = new URL(String(text).trim()); } catch { return null; }
+  const p = pinFromHash(u.hash);
+  if (!/^https?:$/.test(u.protocol) || !p || !isLocalHost(u.hostname)) return null;
+  return { origin: u.origin, host: u.host, pin: p };
+}
+function useScanned(r) {
+  if (r.origin === location.origin) {            // this PC again: just sign in
+    pin = r.pin; store.set('pin', pin); authFailed = false; $('#loginerr').textContent = ''; $('#login').hidden = true; connect(); toast('Connecting'); return;
+  }
+  if (!confirm(`Connect to ${r.host}?`)) return;
+  location.href = `${r.origin}/#pin=${r.pin}`;     // another PC (or another of this PC's addresses): its own page, signed in
+}
+
+let scanning = null;
+async function scan() {
+  if (scanning) return;
+  const md = navigator.mediaDevices;
+  if (!window.isSecureContext || !md || !md.getUserMedia) { toast(isSecureContext ? 'No camera available' : 'Camera needs https: use the phone camera app instead'); return; }
+  const box = $('#scanner'), vid = $('#cam');
+  let stream;
+  try { stream = await md.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
+  catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Camera permission was denied' : 'Could not open the camera'); return; }
+  const s = scanning = { stop: false };
+  const done = () => { s.stop = true; scanning = null; stream.getTracks().forEach((t) => t.stop()); vid.srcObject = null; box.hidden = true; };
+  $('#scanclose').onclick = done;
+  vid.srcObject = stream; box.hidden = false;
+  try { await vid.play(); } catch {}
+  const det = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+  if (!det && !window.jsQR) await new Promise((res) => { const el = document.createElement('script'); el.src = '/vendor/jsQR.js'; el.onload = res; el.onerror = res; document.head.append(el); });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  let bad = 0;
+  const loop = async () => {
+    if (s.stop) return;
+    let text = '';
+    try {
+      if (det) { const r = await det.detect(vid); text = r[0] ? r[0].rawValue : ''; }
+      else if (window.jsQR && vid.videoWidth) {
+        const k = Math.min(1, 640 / vid.videoWidth); cv.width = Math.round(vid.videoWidth * k); cv.height = Math.round(vid.videoHeight * k);
+        cx.drawImage(vid, 0, 0, cv.width, cv.height);
+        const img = cx.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+        text = r ? r.data : '';
+      }
+    } catch {}
+    if (text) {
+      const r = parseScan(text);
+      if (r) { done(); useScanned(r); return; }
+      if (++bad === 1) $('#scanmsg').textContent = 'That is not an Alun code. Use the one in the Alun app on your PC.';
+    }
+    setTimeout(loop, 120);
+  };
+  loop();
+}
 
 wake();
 connect();

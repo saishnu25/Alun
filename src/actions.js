@@ -69,6 +69,7 @@ class Actions {
       }
     });
     p.stderr.on('data', () => {});
+    p.stdin.on('error', () => {}); // the helper died mid-write: 'exit' reports it, an unhandled stream error would crash Alun
     const fail = (msg) => {
       this.proc = null;
       this.queue.splice(0).forEach((j) => { clearTimeout(j.timer); j.reject(new Error(msg)); });
@@ -80,9 +81,10 @@ class Actions {
   _send(line) {
     return new Promise((resolve, reject) => {
       try { this._ensureHelper(); } catch (e) { return reject(e); }
-      const job = { resolve, reject, timer: setTimeout(() => { reject(new Error('timed out')); }, 6000) };
+      // a timed-out job must leave the queue, or the helper's late answer would be handed to the next press
+      const job = { resolve, reject, timer: setTimeout(() => { const i = this.queue.indexOf(job); if (i >= 0) this.queue.splice(i, 1); reject(new Error('timed out')); }, 6000) };
       this.queue.push(job);
-      this.proc.stdin.write(line + '\n');
+      try { this.proc.stdin.write(line + '\n'); } catch (e) { const i = this.queue.indexOf(job); if (i >= 0) this.queue.splice(i, 1); clearTimeout(job.timer); reject(e); }
     });
   }
 

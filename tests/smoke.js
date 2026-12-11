@@ -173,7 +173,23 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   assert.strictEqual((await putSettings({ compactTabs: true })).compactTabs, true);
   assert.strictEqual((await putSettings({ compactTabs: 'yes please' })).compactTabs, true, 'any value is cast to a boolean');
   assert.strictEqual((await putSettings({ compactTabs: false })).compactTabs, false);
+  // the code on screen carries the address and the PIN after a "#", and a scan decodes back to exactly that
+  {
+    const jsQR = require('../ui/device/vendor/jsQR.js');
+    const QRCode = require('qrcode');
+    const text = qr.url + '/#pin=' + app.store.settings.pin;
+    const m = QRCode.create(text, {}).modules, n = m.size, sc = 6, q = 4, W = (n + q * 2) * sc, px = new Uint8ClampedArray(W * W * 4).fill(255);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m.get(x, y)) for (let yy = 0; yy < sc; yy++) for (let xx = 0; xx < sc; xx++) { const i = (((y + q) * sc + yy) * W + (x + q) * sc + xx) * 4; px[i] = px[i + 1] = px[i + 2] = 0; }
+    const got = jsQR(px, W, W);
+    assert.ok(got && got.data === text, 'jsQR reads the code back');
+    assert.ok(/^https:\/\/.+:\d+\/#pin=\d{6}$/.test(got.data) || /^http:\/\/127/.test(got.data), 'address plus PIN in the part after #');
+  }
+  // a new PIN signs out devices that are already connected, not just ones that connect later
+  const stale = await openWs(port, 'pin=' + app.store.settings.pin);
+  await until(() => stale.msgs.some((m) => m.t === 'hello'));
+  const staleClosed = new Promise((r) => stale.ws.once('close', r));
   const np = await (await fetch(base + '/api/regenerate-pin', { method: 'POST', headers: admin })).json(); assert.notStrictEqual(np.pin, '424242');
+  await Promise.race([staleClosed, wait(3000).then(() => { throw new Error('a connected device stayed signed in after the PIN changed'); })]);
 
   // HTTPS is always on: the same port answers TLS (devices) and plain http (this PC only); websocket works over wss
   assert.ok(app.info().https && app.info().urls.every((u) => u.startsWith('https://')));

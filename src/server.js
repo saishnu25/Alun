@@ -32,7 +32,7 @@ const safeEq = (a, b) => {
 
 /** Addresses a device on the same Wi-Fi can actually reach: real LAN adapters first, VPN and virtual adapters left out. */
 function lanIps() {
-  const virtual = /vethernet|vmware|virtualbox|vbox|wsl|docker|hyper-v|tailscale|zerotier|hamachi|wireguard|vpn|tap-|tun|bluetooth|loopback/i;
+  const virtual = /vethernet|vmware|virtualbox|vbox|wsl|docker|hyper-v|tailscale|zerotier|hamachi|wireguard|vpn|tap-|tun|bluetooth|loopback|bridge|awdl|llw|anpi/i;
   const rank = (ip) => { const [a, b] = ip.split('.').map(Number); return a === 192 && b === 168 ? 0 : a === 10 ? 1 : a === 172 && b >= 16 && b <= 31 ? 2 : 3; };
   const cgnat = (ip) => { const [a, b] = ip.split('.').map(Number); return a === 100 && b >= 64 && b <= 127; }; // Tailscale and other VPNs
   const all = [];
@@ -86,8 +86,13 @@ function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminT
 
   const pushLayout = () => clients.forEach((c) => send(c.ws, layoutMsg()));
   store.on('layout', pushLayout);
-  store.on('settings', pushLayout);
-  const unhook = () => { store.off('layout', pushLayout); store.off('settings', pushLayout); };
+  // a new PIN signs every device out: a socket that logged in with the old one must not stay in control
+  const onSettings = (now, before) => {
+    if (before && now.pin !== before.pin) for (const c of [...clients]) if (c.role === 'device') { clients.delete(c); try { c.ws.close(4001, 'pin changed'); } catch {} }
+    pushLayout();
+  };
+  store.on('settings', onSettings);
+  const unhook = () => { store.off('layout', pushLayout); store.off('settings', onSettings); };
 
   /* ---------------- static files ---------------- */
   function resolveStatic(p) {
@@ -220,7 +225,9 @@ function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminT
         case 'GET /api/sensors': return json(res, 200, { ok: lhm.ok, sensors: lhm.list() });
         case 'GET /api/qr': {
           const url = info().urls[0] || `http://127.0.0.1:${store.settings.port}`;
-          return json(res, 200, { url, dataUrl: await QRCode.toDataURL(url, { margin: 1, width: 240, color: { dark: '#000000', light: '#ffffff' } }) });
+          // the code carries the PIN in the part after "#", which a browser never sends to a server: one scan connects
+          const data = `${url}/#pin=${store.settings.pin}`;
+          return json(res, 200, { url, dataUrl: await QRCode.toDataURL(data, { margin: 1, width: 240, color: { dark: '#000000', light: '#ffffff' } }) });
         }
         case 'POST /api/test-action':
           try { await actions.run((await readBody(req)).action); return json(res, 200, { ok: true }); }
