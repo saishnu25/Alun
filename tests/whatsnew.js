@@ -20,9 +20,14 @@ const os = require('os'), fs = require('fs');
   assert.strictEqual(whatsNewSteps('1.3.0', '1.3.0'), null);
   // skipping several releases tells about all of them, newest first
   s = whatsNewSteps('1.1.0', '1.3.0');
-  assert(titles(s).indexOf(RELEASES[0].steps[0].title) < titles(s).indexOf(RELEASES[1].steps[0].title));
+  const first = (v) => RELEASES.find((r) => r.version === v).steps[0].title;
+  assert(titles(s).indexOf(first('1.3.0')) >= 0 && titles(s).indexOf(first('1.3.0')) < titles(s).indexOf(first('1.2.0')));
+  assert(!titles(s).includes(first('1.3.3')), 'nothing newer than the running version');
   // unknown last version (older settings): only the newest release, not the whole history
   assert.strictEqual(titles(whatsNewSteps('', '1.3.0')).length, RELEASES.find((r) => r.version === '1.3.0').steps.length + 1);
+  // an entry for one kind of computer is only shown there
+  assert(titles(whatsNewSteps('1.4.1', '1.5.0', { platform: 'darwin' })).includes(first('1.5.0')));
+  assert.strictEqual(whatsNewSteps('1.4.1', '1.5.0', { platform: 'win32' }), null, 'Windows hears nothing about the Mac changes');
   // never tells about a release newer than the running version
   assert.strictEqual(whatsNewSteps('1.0.0', '1.1.0'), null);
   // the manual button always has the latest release

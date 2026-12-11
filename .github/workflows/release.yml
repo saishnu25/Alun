@@ -71,7 +71,7 @@ jobs:
   # The Mac app is built after the Windows release exists, then its files are added to the same release.
   mac:
     needs: windows
-    runs-on: macos-15-intel # builds the Apple Silicon and the Intel app both; it is only the machine they are built on
+    runs-on: macos-15 # Apple Silicon; Alun's Mac app is Apple Silicon only
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,7 +98,7 @@ jobs:
           gh release view "$GITHUB_REF_NAME" >/dev/null
           # the downloads first and mac-update.json last, so an app checking for updates never finds a manifest
           # that points at a file which is not there yet
-          gh release upload "$GITHUB_REF_NAME" "dist/Alun-$v-mac-arm64.zip" "dist/Alun-$v-mac-x64.zip" "dist/Alun-$v-mac-arm64.dmg" "dist/Alun-$v-mac-x64.dmg" install-mac.sh --clobber
+          gh release upload "$GITHUB_REF_NAME" "dist/Alun-$v-mac-arm64.zip" "dist/Alun-$v-mac-arm64.dmg" install-mac.sh --clobber
           gh release upload "$GITHUB_REF_NAME" dist/mac-update.json --clobber
       - name: Check the release has every Mac file
         env:
@@ -108,7 +108,7 @@ jobs:
           names=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           echo "$names"
           missing=0
-          for f in mac-update.json install-mac.sh "Alun-$v-mac-arm64.zip" "Alun-$v-mac-x64.zip" "Alun-$v-mac-arm64.dmg" "Alun-$v-mac-x64.dmg"; do
+          for f in mac-update.json install-mac.sh "Alun-$v-mac-arm64.zip" "Alun-$v-mac-arm64.dmg"; do
             echo "$names" | grep -qxF "$f" || { echo "::error::$f is missing from release $GITHUB_REF_NAME"; missing=1; }
           done
           exit $missing

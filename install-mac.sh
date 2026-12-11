@@ -7,11 +7,11 @@ set -e
 REPO=saishnu25/Alun
 BASE="https://github.com/$REPO/releases/latest/download"
 
-case "$(uname -m)" in
-  arm64) ARCH=arm64 ;;
-  x86_64) ARCH=x64 ;;
-  *) echo "Alun does not support this Mac ($(uname -m))." >&2; exit 1 ;;
-esac
+# Apple Silicon only. uname -m says x86_64 under Rosetta too, so ask the hardware.
+if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
+  echo "Alun needs a Mac with Apple Silicon (M1 or newer)." >&2; exit 1
+fi
+ARCH=arm64
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

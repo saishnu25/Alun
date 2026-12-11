@@ -686,8 +686,12 @@ function renderSettings() {
       row('Temperature', selectIn([['C', '°C'], ['F', '°F']], st.tempUnit, (v) => { saveSettings({ tempUnit: v }, true); units.temp = v; renderCanvas(); })),
       row('Update rate', selectIn([[500, 'Fast (0.5 s)'], [1000, 'Normal (1 s)'], [2000, 'Relaxed (2 s)']], st.interval, (v) => saveSettings({ interval: +v }, true))),
       check(isMac() ? 'Open Alun when I log in' : 'Start Alun when Windows starts', st.startWithWindows, (v) => saveSettings({ startWithWindows: v }, true)),
-      check('Keep running in the tray when I close the window', st.closeToTray, (v) => saveSettings({ closeToTray: v }, true)),
-      el('div', { class: 'help' }, 'Off (default): closing the window quits Alun completely. The device only works while Alun is running. Tray → Quit always exits everything.'),
+      ...(isMac() ? [
+        el('div', { class: 'help' }, 'Alun lives in the menu bar. Closing this window keeps it running for your devices; choose Quit Alun from its menu bar icon to stop everything.'),
+      ] : [
+        check('Keep running in the tray when I close the window', st.closeToTray, (v) => saveSettings({ closeToTray: v }, true)),
+        el('div', { class: 'help' }, 'Off (default): closing the window quits Alun completely. The device only works while Alun is running. Tray → Quit always exits everything.'),
+      ]),
       check('Icons only in the top bar (hover an icon to see its name)', st.compactTabs, (v) => { saveSettings({ compactTabs: v }, true); applyTabsMode(); }),
     ),
     el('div', { class: 'sec' }, el('h3', {}, 'Appearance'),
@@ -714,7 +718,7 @@ function renderSettings() {
         el('button', { class: 'btn danger', onclick: async () => { if (!(await askConfirm('Reset layout', 'Replace ALL profiles, layouts and buttons with the defaults?'))) return; S.layout = await api('POST', '/api/reset-layout'); noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); } }, 'Reset to defaults'))),
     el('div', { class: 'sec' }, el('h3', {}, 'About'),
       el('div', { class: 'help' }, `Alun${S.version ? ' v' + S.version : ''}${isMac() ? ' (Mac beta)' : ''}: a side-screen dashboard and button deck for your ${isMac() ? 'Mac' : 'PC'}.`),
-      isMac() ? el('div', { class: 'help warn' }, 'The Mac version is a beta: temperatures, GPU data and FPS are not available yet, and some buttons need permissions in System Settings. If something does not work, please report it on GitHub.') : '',
+      isMac() ? el('div', { class: 'help warn' }, 'The Mac version is a beta: temperatures, fans and FPS are not available on a Mac, and some buttons need permissions in System Settings. If something does not work, please report it on GitHub.') : '',
       el('div', { class: 'help' }, 'Hardware sensors use LibreHardwareMonitorLib (MPL-2.0). Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.'),
       el('div', { class: 'btns' },
         el('a', { class: 'btn sm', href: 'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor', target: '_blank', rel: 'noreferrer' }, 'LibreHardwareMonitor source'),
@@ -725,7 +729,7 @@ function renderSettings() {
       el('div', { class: 'help' }, 'When Alun updates, a short tour points out what changed. Turn it off if you would rather not see it.'),
       el('div', { class: 'btns' },
         el('button', { class: 'btn', onclick: () => runTour() }, ic('circle-help'), 'Take the tour'),
-        el('button', { class: 'btn', onclick: () => { const st = whatsNewSteps('', S.version, { latestOnly: true }); if (st) runTour(st); } }, ic('sparkles'), "What's new")))
+        el('button', { class: 'btn', onclick: () => { const st = whatsNewSteps('', S.version, { latestOnly: true, platform: S.platform }); if (st) runTour(st); } }, ic('sparkles'), "What's new")))
   );
   renderHelper();
   renderUpdates();
@@ -798,7 +802,7 @@ async function renderHelper() {
     msg.textContent = r.ok ? 'Done.' : (r.err || 'Failed');
     renderHelper();
   };
-  if (!h.supported) { box.append(el('div', { class: 'help' }, isMac() ? 'Reading temperatures, fans and FPS is not available on a Mac yet. CPU use, memory, disk and network all work.' : 'Sensor helper is Windows-only.')); return; }
+  if (!h.supported) { box.append(el('div', { class: 'help' }, isMac() ? 'On Apple Silicon, Alun reads CPU and GPU use, unified memory, disk and network itself; no helper is needed. Temperatures, fans and FPS are not available on a Mac.' : 'Sensor helper is Windows-only.')); return; }
   const state = h.running ? `Running${h.admin ? ' (administrator)' : ', NOT elevated, so some sensors are missing'}${h.version ? ' · v' + h.version : ''}`
     : h.installed ? (waiting ? 'Starting…' : 'Installed but not running') : h.bundled ? 'Not installed yet' : 'Helper not built yet';
   box.append(
@@ -827,7 +831,9 @@ const statusDot = (ok) => el('span', { class: 'dot ' + (ok ? 'ok' : 'bad') });
 function liveStatusRows(stt) {
   if (isMac()) return [
     el('div', {}, statusDot(stt.devices > 0), `${stt.devices || 0} device(s) connected`),
-    el('div', {}, statusDot(true), 'CPU, memory, disk and network are live. Temperatures and GPU data are not available on a Mac yet.'),
+    el('div', {}, statusDot(true), 'CPU, unified memory, disk and network are live.'),
+    el('div', {}, statusDot(stt.gpuSource === 'apple'), stt.gpuSource === 'apple' ? 'GPU use read from macOS (Apple Silicon)' : 'No GPU data (Alun reads the GPU on Apple Silicon Macs)'),
+    el('div', {}, statusDot(false), 'Temperatures and fans are not available on a Mac: macOS only gives them to apps running as administrator.'),
   ];
   return [
     el('div', {}, statusDot(stt.devices > 0), `${stt.devices || 0} device(s) connected`),
@@ -968,7 +974,7 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   if (startTab === 'settings') document.querySelector('#tabs button[data-tab=settings]').click();
   // After an update: show what changed, once, unless the user turned that off. A brand-new install gets the normal tour instead.
   const cur = S.version || '', fresh = !S.settings.tourSeen;
-  const news = !fresh && S.settings.showWhatsNew !== false && cur ? whatsNewSteps(S.settings.lastSeenVersion, cur) : null;
+  const news = !fresh && S.settings.showWhatsNew !== false && cur ? whatsNewSteps(S.settings.lastSeenVersion, cur, { platform: S.platform }) : null;
   if (cur && S.settings.lastSeenVersion !== cur) saveSettings({ lastSeenVersion: cur }, true); // remembered even when switched off, so turning it on later doesn't replay old news
   if (fresh) setTimeout(runTour, 900);
   else if (news) setTimeout(() => runTour(news, offerHelperRepair), 900);

@@ -42,6 +42,9 @@ class Stats {
     // macOS fills spare memory with caches, so os.freemem() makes a Mac look full; vm_stat tells the truth
     this.macMem = IS_MAC ? new (require('./mac/mem').MacMemory)() : null;
     if (this.macMem) this.macMem.start();
+    // Apple Silicon: one chip with CPU, GPU and unified memory; macOS reports its GPU load itself (src/mac/chip.js)
+    this.chip = IS_MAC ? new (require('./mac/chip').AppleSilicon)() : null;
+    if (this.chip) this.chip.start();
   }
 
   startNet() {
@@ -58,7 +61,7 @@ class Stats {
     this.netTimer = setTimeout(tick, 0);
   }
 
-  close() { this.stopNet(); if (this.macMem) this.macMem.stop(); }
+  close() { this.stopNet(); if (this.macMem) this.macMem.stop(); if (this.chip) this.chip.stop(); }
 
   stopNet() { this.netGen = (this.netGen || 0) + 1; clearTimeout(this.netTimer); this.netTimer = null; }
 
@@ -78,6 +81,11 @@ class Stats {
   }
 
   async gpu() {
+    if (this.chip) {
+      const g = this.chip.gpuInfo();
+      this.gpuSource = g ? 'apple' : null;
+      return g;
+    }
     let g = null;
     const l = this.lhm.summary.gpu;
     // the sensor helper already reads the GPU: don't start an nvidia-smi process every tick
@@ -100,14 +108,17 @@ class Stats {
     const c = this.cpuLoad();
     const cpu = {
       load: c.load, cores: c.cores,
-      freq: (L.cpu && L.cpu.freq) || c.speed || null, // Apple Silicon reports 0
+      freq: (L.cpu && L.cpu.freq) || c.speed || null,
       temp: L.cpu ? L.cpu.temp : null,
       power: L.cpu ? L.cpu.power : null,
       name: L.cpu ? L.cpu.name : null,
     };
+    // Apple Silicon has no single clock to show (os.cpus() gives a fixed nominal figure); show the core split instead
+    const chip = this.chip && this.chip.cpuInfo();
+    if (chip) Object.assign(cpu, chip, { freq: null });
     const total = os.totalmem();
     const free = this.macMem && this.macMem.available != null ? this.macMem.available : os.freemem();
-    const ram = { used: total - free, total, pct: ((total - free) / total) * 100 };
+    const ram = { used: total - free, total, pct: ((total - free) / total) * 100, unified: !!(this.chip && this.chip.ok) };
 
     let diskPct = null;
     try {

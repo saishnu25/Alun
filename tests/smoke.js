@@ -101,7 +101,9 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
   assert.ok(!JSON.stringify(layout).includes('"action"'), 'device must never receive actions');
   assert.ok(!JSON.stringify(layout).includes('shutdown'), 'device must never receive commands');
   const stats = await until(() => device.msgs.find((m) => m.t === 'stats'));
-  assert.strictEqual(stats.cpu.temp, 58.5); assert.ok(stats.gpu && (stats.status.gpuSource === 'nvidia-smi' || stats.gpu.name.includes('7800'))); // a real NVIDIA card on the test PC wins over the fake sensors
+  assert.strictEqual(stats.cpu.temp, 58.5); // a real NVIDIA card on the test PC wins over the fake sensors; on Apple Silicon macOS reports the chip's own GPU
+  if (process.platform === 'darwin' && process.arch === 'arm64') assert.ok(stats.gpu && stats.status.gpuSource === 'apple' && / GPU$/.test(stats.gpu.name) && stats.cpu.pCores > 0, JSON.stringify(stats.gpu));
+  else assert.ok(stats.gpu && (stats.status.gpuSource === 'nvidia-smi' || stats.gpu.name.includes('7800')));
   assert.ok(stats.net.down > 0 && stats.status.lhm === true);
   const adminWs = await openWs(port, 'admin=' + app.adminToken);
   await until(() => adminWs.msgs.find((m) => m.t === 'hello' && m.role === 'admin'));

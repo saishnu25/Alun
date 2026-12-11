@@ -20,7 +20,7 @@ const { execFile, spawn } = require('child_process');
 
 const REPO = 'saishnu25/Alun';
 const MANIFEST_URL = `https://github.com/${REPO}/releases/latest/download/mac-update.json`;
-const FILE_RE = /^Alun-\d+\.\d+\.\d+(?:-[\w.]+)?-mac-(arm64|x64)\.zip$/;
+const FILE_RE = /^Alun-\d+\.\d+\.\d+(?:-[\w.]+)?-mac-(arm64)\.zip$/; // Apple Silicon only
 const STAGE_PREFIX = '.Alun-update-';
 
 const parts = (v) => String(v || '').split(/[.-]/).slice(0, 3).map((n) => parseInt(n, 10) || 0);
@@ -104,6 +104,7 @@ class MacUpdater {
     this.busy = true;
     this.onState({ state: 'checking', error: '' });
     try {
+      if (this.arch !== 'arm64') throw new Error('Alun is made for Apple Silicon Macs (M1 and newer) and has no updates for Intel Macs.');
       const w = this.where();
       if (!w.ok) throw new Error(w.reason);
       this.cleanup();

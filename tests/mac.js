@@ -71,11 +71,26 @@ Pages wired down:                         90000.`;
   assert(ps.includes('tell application "Spotify"') && ps.includes('tell application "Music"'));
   assert(!pollScript(['Music']).source.includes('Spotify'), 'only running players are asked, so none is ever launched');
 
+  /* ---- Apple Silicon chip ---- */
+  const C = require('../src/mac/chip');
+  assert.strictEqual(C.chipName('Apple M4'), 'M4');
+  assert.strictEqual(C.chipName('Apple M3 Max'), 'M3 Max');
+  assert.strictEqual(C.chipName('Apple M2 Ultra'), 'M2 Ultra');
+  assert.strictEqual(C.chipName('Intel(R) Core(TM) i9-9980HK CPU @ 2.40GHz'), null);
+  const io = C.parseIoreg('"model" = "Apple M4"\n"gpu-core-count" = 10\n"PerformanceStatistics" = {"In use system memory (driver)"=0,"Renderer Utilization %"=62,"Device Utilization %"=63,"In use system memory"=1158332416}');
+  assert.deepStrictEqual(io, { cores: 10, load: 63, memUsed: 1158332416 }, 'the "(driver)" figure is not mistaken for the GPU memory in use');
+  assert.deepStrictEqual(C.parseIoreg(''), { cores: null, load: null, memUsed: null });
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
+    const chip = new C.AppleSilicon();
+    assert(chip.ok && /^M\d/.test(chip.chip.name) && chip.chip.pCores > 0 && chip.chip.gpuCores > 0, JSON.stringify(chip.chip));
+    console.log('  this Mac:', JSON.stringify(chip.chip));
+  }
+
   /* ---- updates ---- */
   assert(U.cmpVersion('1.10.0', '1.9.0') > 0 && U.cmpVersion('1.4.0', '1.4.0') === 0 && U.cmpVersion('1.3.3', '1.4.0') < 0);
   const man = { version: '1.4.0', files: { arm64: { name: 'Alun-1.4.0-mac-arm64.zip', sha512: 'QUJD', size: 3 }, x64: { name: 'Alun-1.4.0-mac-x64.zip', sha512: 'QUJD', size: 3 } } };
   assert.strictEqual(U.pickFile(man, 'arm64').url, 'https://github.com/saishnu25/Alun/releases/download/v1.4.0/Alun-1.4.0-mac-arm64.zip');
-  assert.strictEqual(U.pickFile(man, 'x64').name, 'Alun-1.4.0-mac-x64.zip');
+  assert.strictEqual(U.pickFile(man, 'x64'), null, 'there are no Intel builds');
   assert.strictEqual(U.pickFile(man, 'ppc'), null);
   assert.strictEqual(U.pickFile({ ...man, files: { arm64: { ...man.files.arm64, name: '../../evil.zip' } } }, 'arm64'), null, 'a file name that is not ours is refused');
   assert.strictEqual(U.pickFile({ ...man, files: { arm64: { ...man.files.x64 } } }, 'arm64'), null, 'the wrong chip is refused');
@@ -131,6 +146,8 @@ Pages wired down:                         90000.`;
   assert.strictEqual(r.last.state, 'uptodate');
   r = await run({ fetch: async () => new Response('', { status: 404 }) });
   assert.strictEqual(r.last.state, 'uptodate', 'no Mac release yet is not an error');
+  r = await run({ arch: 'x64', fetch: makeFetch(zipBytes) });
+  assert.strictEqual(r.last.state, 'error'); assert(/Apple Silicon/.test(r.last.error), 'an Intel Mac is told why it gets no updates');
   r = await run({ execPath: '/Volumes/Alun/Alun.app/Contents/MacOS/Alun', fetch: makeFetch(zipBytes) });
   assert.strictEqual(r.last.state, 'error'); assert(/Applications/.test(r.last.error));
   fs.rmSync(root, { recursive: true, force: true });

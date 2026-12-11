@@ -15,7 +15,7 @@ for (const name of fs.readdirSync(dist)) {
   const data = fs.readFileSync(path.join(dist, name));
   files[m[1]] = { name, sha512: crypto.createHash('sha512').update(data).digest('base64'), size: data.length };
 }
-for (const arch of ['arm64', 'x64']) {
+for (const arch of ['arm64']) {
   if (!files[arch]) { console.error(`missing the ${arch} zip for ${version} in dist/`); process.exit(1); }
 }
 fs.writeFileSync(path.join(dist, 'mac-update.json'), JSON.stringify({ version, files }, null, 2) + '\n');

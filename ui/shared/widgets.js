@@ -94,12 +94,19 @@ function ringWidget(type, w, ctx) {
       rv.textContent = v == null ? dash : Math.round(v) + '%';
       fg.setAttribute('stroke-dasharray', `${Math.max(0, Math.min(100, v || 0))} 100`);
       fg.style.stroke = loadColor(v || 0, 'var(--accent)');
-      t.textContent = fmtTemp(d.temp, ctx.units);
+      // a Mac never reports chip temperatures to apps: leave the line empty rather than a dash that never fills in
+      t.textContent = d.temp == null && (d.unified || d.pCores) ? '' : fmtTemp(d.temp, ctx.units);
       t.className = 'big t ' + heat(d.temp);
-      if (isGpu && !w.opts.title && d.name) ttl.textContent = d.name.replace(/NVIDIA |GeForce |AMD |Radeon /g, '');
+      // Apple Silicon names both halves of its chip ("M4 CPU", "M4 GPU"); a Windows GPU shows its card name
+      if (!w.opts.title && d.label) ttl.textContent = d.label;
+      else if (isGpu && !w.opts.title && d.name) ttl.textContent = d.name.replace(/NVIDIA |GeForce |AMD |Radeon /g, '');
       // one line per group so nothing wraps awkwardly: clock on the first line, power (and fan) below it
       const lines = [];
-      if (isGpu) {
+      if (isGpu && d.unified) {
+        if (d.cores) lines.push(`<b>${d.cores}</b> cores`);
+      } else if (!isGpu && (d.pCores || d.eCores)) {
+        lines.push(`<b>${d.pCores || 0}</b>P · <b>${d.eCores || 0}</b>E cores`);
+      } else if (isGpu) {
         if (d.clock) lines.push(`<b>${Math.round(d.clock)}</b> MHz`);
         const l2 = [];
         if (d.power) l2.push(`<b>${Math.round(d.power)}</b> W`);
@@ -119,14 +126,16 @@ function barWidget(type, w) {
   const name = { ram: 'RAM', vram: 'VRAM' }[type];
   const el = root(type, w, `<h3 class="ttl">${esc(w.opts.title || name)}</h3><div class="track"><div class="fill"></div></div><div class="sub s"></div>`);
   if (!w.opts.color) el.style.setProperty('--accent', type === 'vram' ? 'var(--gpu)' : 'var(--cpu)');
-  const fill = $(el, '.fill'), sub = $(el, '.s');
+  const ttl = $(el, '.ttl'), fill = $(el, '.fill'), sub = $(el, '.s');
   return {
     el,
     update(s) {
-      const d = type === 'ram' ? s.ram : s.gpu && s.gpu.mem_total ? { used: s.gpu.mem_used, total: s.gpu.mem_total, pct: (s.gpu.mem_used / s.gpu.mem_total) * 100 } : null;
+      const d = type === 'ram' ? s.ram : s.gpu && s.gpu.mem_total ? { used: s.gpu.mem_used, total: s.gpu.mem_total, pct: (s.gpu.mem_used / s.gpu.mem_total) * 100, unified: s.gpu.unified } : null;
+      // Apple Silicon has one pool of unified memory: "VRAM" there is the GPU's share of it
+      if (!w.opts.title) ttl.textContent = d && d.unified ? (type === 'vram' ? 'GPU memory' : 'Unified memory') : name;
       if (!d) { fill.style.width = '0'; sub.textContent = type === 'vram' ? 'no data' : ''; return; }
       fill.style.width = d.pct + '%';
-      sub.innerHTML = `<b>${gb(d.used)}</b> / ${gb(d.total)} GB`;
+      sub.innerHTML = `<b>${gb(d.used)}</b> / ${gb(d.total)} GB${type === 'vram' && d.unified ? ' shared' : ''}`;
     },
   };
 }

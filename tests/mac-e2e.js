@@ -15,7 +15,7 @@ const U = require('../src/mac/update');
   const zip = path.resolve(process.argv[2] || '');
   assert(fs.existsSync(zip), 'pass the built zip');
   const bytes = fs.readFileSync(zip);
-  const arch = /-mac-(arm64|x64)\.zip$/.exec(zip)[1];
+  const arch = /-mac-(arm64)\.zip$/.exec(zip)[1];
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'alun-e2e-'));
   const apps = path.join(root, 'Applications'); fs.mkdirSync(apps);

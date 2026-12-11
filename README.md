@@ -30,9 +30,9 @@ You design the whole screen yourself in a built-in drag-and-drop editor.
 
 ### macOS (beta)
 
-> **The Mac version is a beta.** It is new and has only been tested on GitHub's test Macs, not yet on many real ones. Temperatures, fans, GPU data and the FPS widget are not available on a Mac yet, and some buttons need permissions you grant in System Settings. Please [report problems](../../issues).
+> **The Mac version is a beta.** It is new and has been tested on few real Macs so far. Temperatures, fans and the FPS widget are not available on a Mac, and some buttons need permissions you grant in System Settings. Please [report problems](../../issues).
 
-Alun runs on Apple Silicon and Intel Macs (macOS 12 or newer). It is not signed with a paid Apple developer certificate, so macOS treats it as coming from an "unidentified developer". Pick one:
+Alun runs on Apple Silicon Macs (M1 and newer, macOS 12 or newer). There is no Intel build. It is not signed with a paid Apple developer certificate, so macOS treats it as coming from an "unidentified developer". Pick one:
 
 **One command (no warning at all).** In Terminal:
 ```
@@ -40,7 +40,7 @@ curl -fsSL https://github.com/saishnu25/Alun/releases/latest/download/install-ma
 ```
 macOS only warns about files a web browser downloaded; `curl` does not trigger it. The script checks the download against the checksum published with the release, installs Alun in Applications and opens it.
 
-**Or the disk image.** Download `Alun-<version>-mac-arm64.dmg` (Apple Silicon: M1 and newer) or `-x64.dmg` (Intel) from [Releases](../../releases), drag Alun to Applications, then:
+**Or the disk image.** Download `Alun-<version>-mac-arm64.dmg` from [Releases](../../releases), drag Alun to Applications, then:
 1. Open Alun. macOS says it cannot verify it: choose **Done**.
 2. Open **System Settings > Privacy & Security**, scroll down and press **Open Anyway** next to Alun, then confirm. (On macOS 14 or older: right-click Alun, choose **Open**, then **Open**.)
 
@@ -48,7 +48,11 @@ This is needed once. After that Alun **updates itself**: it downloads the new ve
 
 The first time a button presses keys, macOS asks you to allow Alun under **Privacy & Security > Accessibility**; the Media player and some buttons ask to control Spotify, Music or System Events (**Automation**). Allow them, or the buttons that need them cannot work.
 
-**What works on a Mac:** the live stats (CPU use, memory, disk, network, graph), the button deck (shortcuts, media keys, typing text, opening apps, websites and files, commands, lock, sleep) and the Media player for Spotify and Apple Music. **Not available yet:** temperatures, fans, GPU data and the FPS widget, which rely on the Windows sensor helper. Shortcut buttons use Mac key names: `cmd`, `alt` (Option), `ctrl`, `shift`.
+Alun is a **menu bar app** on a Mac: it has no Dock icon, and closing its window leaves it running for your devices. Open the editor or quit from its icon in the menu bar.
+
+**Made for Apple Silicon.** CPU, GPU and memory are one chip there, so Alun shows them that way: the CPU and GPU widgets are named after your chip (e.g. *M4 CPU* and *M4 GPU*) and show its performance and efficiency cores and GPU core count, RAM is *Unified memory*, and the VRAM widget becomes *GPU memory*, the GPU's share of that same pool. There is no separate graphics card, so there is no VRAM, GPU clock or fan to show.
+
+**What works on a Mac:** the live stats (CPU and GPU use, unified memory, disk, network, graph), the button deck (shortcuts, media keys, typing text, opening apps, websites and files, commands, lock, sleep) and the Media player for Spotify and Apple Music. **Not available:** temperatures, fans and the FPS widget; macOS only gives those to apps running as administrator. Shortcut buttons use Mac key names: `cmd`, `alt` (Option), `ctrl`, `shift`.
 
 ### Windows
 

@@ -10,6 +10,9 @@ let core = null, tray = null, win = null, quitting = false;
 const openedAtLogin = () => { try { return IS_MAC && app.getLoginItemSettings().wasOpenedAtLogin; } catch { return false; } };
 const startHidden = process.argv.includes('--hidden') || openedAtLogin();
 const asset = (f) => path.join(__dirname, 'assets', f);
+// On a Mac Alun is a menu bar app: no Dock icon (LSUIElement in the packaged app; this covers `npm start`), and closing
+// the window leaves it running in the menu bar. Quit is in the menu bar icon's menu.
+const keepsRunning = () => IS_MAC || !!(core && core.store.settings.closeToTray);
 
 function applyLogin(enabled) {
   try {
@@ -32,7 +35,10 @@ ipcMain.handle('alun:pick-file', async (e) => {
   const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
     title: 'Choose an app or file to launch',
     properties: ['openFile'],
-    filters: [{ name: 'Apps and shortcuts', extensions: ['exe', 'lnk', 'bat', 'cmd', 'url', 'msi'] }, { name: 'All files', extensions: ['*'] }],
+    ...(IS_MAC ? { defaultPath: '/Applications' } : {}),
+    filters: IS_MAC
+      ? [{ name: 'Apps', extensions: ['app'] }, { name: 'All files', extensions: ['*'] }]
+      : [{ name: 'Apps and shortcuts', extensions: ['exe', 'lnk', 'bat', 'cmd', 'url', 'msi'] }, { name: 'All files', extensions: ['*'] }],
   });
   return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
 });
@@ -107,6 +113,8 @@ function setupUpdates() {
 }
 
 function showWindow() {
+  // a menu bar app is not brought forward by showing a window: activate it so the editor does not open behind others
+  if (IS_MAC) app.focus({ steal: true });
   if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
   win = new BrowserWindow({
     width: 1320, height: 840, minWidth: 1000, minHeight: 640,
@@ -115,7 +123,7 @@ function showWindow() {
   });
   win.setMenu(null);
   win.loadURL(core.adminUrl());
-  win.on('close', (e) => { if (!quitting && core && core.store.settings.closeToTray) { e.preventDefault(); win.hide(); } else if (!quitting) { app.quit(); } });
+  win.on('close', (e) => { if (!quitting && keepsRunning()) { e.preventDefault(); win.hide(); } else if (!quitting) { app.quit(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`http://127.0.0.1:${core.info().port}/`)) e.preventDefault(); });
 }
@@ -140,7 +148,7 @@ function buildTray() {
         else if (upd.state === 'error') dialog.showErrorBox('Alun', `Could not check for updates: ${upd.error}`);
       });
     } }, { type: 'separator' }] : []),
-    { label: 'Quit', click: () => app.quit() },
+    { label: IS_MAC ? 'Quit Alun' : 'Quit', accelerator: IS_MAC ? 'Command+Q' : undefined, click: () => app.quit() },
   ]));
   tray.setToolTip(`Alun - ${url() || 'starting…'}`);
 }
@@ -184,7 +192,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => core && showWindow());
   app.on('activate', () => core && showWindow()); // the Dock icon was clicked
-  app.on('window-all-closed', () => { if (!core || !core.store.settings.closeToTray) app.quit(); });
+  app.on('window-all-closed', () => { if (!core || !keepsRunning()) app.quit(); });
   app.on('before-quit', () => {
     if (quitting) return;
     quitting = true;
@@ -198,5 +206,6 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(() => app.exit(0), 400).unref();
   });
   app.on('will-quit', () => { try { if (core) core.close(); } catch {} });
+  if (IS_MAC && app.dock) app.dock.hide();
   app.whenReady().then(start);
 }

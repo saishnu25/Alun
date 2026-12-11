@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15-intel]
+        os: [windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +26,7 @@ jobs:
       - run: npm test
 
   mac-package:
-    runs-on: macos-15-intel
+    runs-on: macos-15 # Apple Silicon
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,23 +41,21 @@ jobs:
         run: |
           v=$(node -p "require('./package.json').version")
           ls -la dist
-          for arch in arm64 x64; do
-            test -f "dist/Alun-$v-mac-$arch.zip" || { echo "::error::missing the $arch zip"; exit 1; }
-            test -f "dist/Alun-$v-mac-$arch.dmg" || { echo "::error::missing the $arch dmg"; exit 1; }
-          done
+          test -f "dist/Alun-$v-mac-arm64.zip" || { echo "::error::missing the arm64 zip"; exit 1; }
+          test -f "dist/Alun-$v-mac-arm64.dmg" || { echo "::error::missing the arm64 dmg"; exit 1; }
+          if ls dist | grep -q -- '-mac-x64'; then echo "::error::an Intel build was made"; exit 1; fi
           rm -rf "$RUNNER_TEMP/check" && mkdir -p "$RUNNER_TEMP/check"
-          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
-          /usr/bin/ditto -x -k "dist/Alun-$v-mac-$arch.zip" "$RUNNER_TEMP/check"
+          /usr/bin/ditto -x -k "dist/Alun-$v-mac-arm64.zip" "$RUNNER_TEMP/check"
           app="$RUNNER_TEMP/check/Alun.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           /usr/libexec/PlistBuddy -c "Print :NSAppleEventsUsageDescription" "$app/Contents/Info.plist"
-          lipo -archs "$app/Contents/MacOS/Alun"
+          test "$(lipo -archs "$app/Contents/MacOS/Alun")" = arm64 || { echo "::error::the app is not Apple Silicon only"; exit 1; }
+          test "$(/usr/libexec/PlistBuddy -c "Print :LSUIElement" "$app/Contents/Info.plist")" = true || { echo "::error::the app would show in the Dock"; exit 1; }
           test -f "$app/Contents/Resources/licenses/Lucide-ISC.txt" || { echo "::error::licences missing from the app"; exit 1; }
           test ! -d "$app/Contents/Resources/helper" || { echo "::error::the Windows helper was packed into the Mac app"; exit 1; }
       - name: Update an installed copy end to end
         run: |
-          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
-          node tests/mac-e2e.js "dist/Alun-$(node -p "require('./package.json').version")-mac-$arch.zip"
+          node tests/mac-e2e.js "dist/Alun-$(node -p "require('./package.json').version")-mac-arm64.zip"
       - name: Start the app and talk to it
         run: |
           app="$RUNNER_TEMP/check/Alun.app"

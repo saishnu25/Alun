@@ -1,8 +1,17 @@
 // "What's new" tour shown once after an update. Add an entry here for every release worth telling people about (new
 // features, renames, anything that asks them to do something). Releases without an entry stay quiet.
-// Steps are the same shape as the main tour's: { tab?, target?, side?, title, text }.
+// Steps are the same shape as the main tour's: { tab?, target?, side?, title, text }. `platform` ('darwin' or 'win32')
+// limits a release's entry to one kind of computer.
 
 export const RELEASES = [
+  {
+    version: '1.5.0',
+    platform: 'darwin',
+    steps: [
+      { title: 'Alun lives in the menu bar', text: 'Alun no longer has a Dock icon. Find it in the menu bar at the top of the screen: open this window or quit from there. Closing this window keeps Alun running for your devices.' },
+      { title: 'Made for your Apple Silicon chip', text: 'The CPU and GPU widgets are now named after your chip, like M4 CPU and M4 GPU, and show its performance and efficiency cores and GPU cores. GPU use now works on a Mac. Memory is shown as unified memory, shared by the CPU and GPU. Alun for Mac is now Apple Silicon only.' },
+    ],
+  },
   {
     version: '1.3.3',
     steps: [
@@ -38,8 +47,8 @@ const CLOSING = { tab: 'settings', target: '#help-sec', side: 'top', title: 'Tha
  * there is nothing to say. An unknown `last` (settings from before this existed) only gets the newest release, so nobody
  * is walked through a long history. `latestOnly` is for the manual "What's new" button.
  */
-export function whatsNewSteps(last, current, { latestOnly = false } = {}) {
-  let list = RELEASES.filter((r) => cmp(r.version, current) <= 0 && (latestOnly || !last || cmp(r.version, last) > 0));
+export function whatsNewSteps(last, current, { latestOnly = false, platform = '' } = {}) {
+  let list = RELEASES.filter((r) => (!r.platform || r.platform === platform) && cmp(r.version, current) <= 0 && (latestOnly || !last || cmp(r.version, last) > 0));
   list.sort((a, b) => cmp(b.version, a.version));
   if (latestOnly || !last) list = list.slice(0, 1);
   if (!list.length) return null;
