@@ -82,7 +82,10 @@ Pages wired down:                         90000.`;
   assert.deepStrictEqual(C.parseIoreg(''), { cores: null, load: null, memUsed: null });
   if (process.platform === 'darwin' && process.arch === 'arm64') {
     const chip = new C.AppleSilicon();
-    assert(chip.ok && /^M\d/.test(chip.chip.name) && chip.chip.pCores > 0 && chip.chip.gpuCores > 0, JSON.stringify(chip.chip));
+    // GitHub's Mac runners are virtual machines: they have a chip name but no core split or GPU statistics
+    const vm = require('child_process').spawnSync('/usr/sbin/sysctl', ['-n', 'kern.hv_vmm_present'], { encoding: 'utf8' }).stdout.trim() === '1';
+    assert(chip.ok && chip.chip.name, JSON.stringify(chip.chip));
+    if (!vm) assert(/^M\d/.test(chip.chip.name) && chip.chip.pCores > 0 && chip.chip.gpuCores > 0, JSON.stringify(chip.chip));
     console.log('  this Mac:', JSON.stringify(chip.chip));
   }
 
