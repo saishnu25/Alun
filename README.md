@@ -46,7 +46,7 @@ macOS only warns about files a web browser downloaded; `curl` does not trigger i
 
 This is needed once. After that Alun **updates itself**: it downloads the new version itself and swaps it in when you restart, which does not bring the warning back.
 
-The first time a button presses keys, macOS asks you to allow Alun under **Privacy & Security > Accessibility**; the Media player and some buttons ask to control Spotify, Music or System Events (**Automation**). Allow them, or the buttons that need them cannot work.
+The first time a button presses keys, macOS asks you to allow Alun under **Privacy & Security > Accessibility**; the Media player and some buttons ask to control Spotify, Music or System Events (**Automation**). Allow them, or the buttons that need them cannot work. **After each update**, macOS stops honouring the Accessibility switch even though it still shows as on (Alun is not signed with a paid Apple certificate): turn Alun off and on again there.
 
 Alun is a **menu bar app** on a Mac: it has no Dock icon, and closing its window leaves it running for your devices. Open the editor or quit from its icon in the menu bar.
 

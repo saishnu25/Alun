@@ -130,7 +130,9 @@ class Actions {
   async run(a) {
     switch (a && a.type) {
       case 'hotkey': return this.keys(a.keys);
-      case 'media': return IS_MAC ? runOsa(mac.mediaScript(a.key)).then(() => {}) : this.keys(a.key);
+      case 'media':
+        if (IS_MAC && a.key in mac.NX) return require('./mac/media').pressMediaButton(a.key);
+        return IS_MAC ? runOsa(mac.mediaScript(a.key)).then(() => {}) : this.keys(a.key);
       case 'text': {
         if (!a.text) throw new Error('no text set');
         if (IS_MAC) return runOsa(mac.textScript(a.text)).then(() => {});

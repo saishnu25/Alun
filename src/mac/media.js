@@ -84,6 +84,25 @@ function musicArtScript(file) {
 
 const sniffMime = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x47 && b[1] === 0x49 ? 'image/gif' : null);
 
+/** The player a deck button should control: the running one, or the playing one when both are open; null if none. */
+async function targetPlayer() {
+  const apps = await runningPlayers();
+  if (apps.length < 2) return apps[0] || null;
+  try { const m = parsePoll(await runOsa(pollScript(apps))); if (m) return m.app; } catch {}
+  return apps[0];
+}
+
+const BUTTON_VERBS = { play_pause: 'toggle', next: 'next', prev: 'prev' };
+/**
+ * A deck's play/pause, next or previous button. Spotify and Music are asked directly (reliable, and they need only the
+ * Automation permission); with neither open the system media key is pressed, for browsers and other players.
+ */
+async function pressMediaButton(key) {
+  const app = await targetPlayer();
+  if (app) return void (await runOsa(controlScript(app, VERBS[BUTTON_VERBS[key]])));
+  await runOsa(mediaKeyScript(NX[key]));
+}
+
 class MacProvider {
   constructor() { this.current = null; }
   get available() { return true; }
@@ -139,4 +158,4 @@ class MacProvider {
   close() { this.current = null; }
 }
 
-module.exports = { MacProvider, pollScript, parsePoll, runningPlayers, controlScript, seekScript, musicArtScript, VERBS };
+module.exports = { MacProvider, pressMediaButton, targetPlayer, BUTTON_VERBS, pollScript, parsePoll, runningPlayers, controlScript, seekScript, musicArtScript, VERBS };

@@ -63,12 +63,15 @@ function textScript(text) {
 // the system "media key" numbers (NX_KEYTYPE_*)
 const NX = { play_pause: 16, next: 17, prev: 18 };
 
-/** JavaScript-for-Automation script that posts a media key press, like the keys on the top row of a Mac keyboard. */
+/** JavaScript-for-Automation script that posts a media key press, like the keys on the top row of a Mac keyboard.
+    macOS silently drops posted keys from an app without Accessibility permission, so check first and fail out loud
+    (osascript's error is turned into "Allow Alun to press keys..." by src/mac/osa.js). */
 function mediaKeyScript(nx) {
   return {
     lang: 'JavaScript',
     source: [
-      "ObjC.import('Cocoa');",
+      "ObjC.import('Cocoa'); ObjC.import('ApplicationServices');",
+      "if (!$.AXIsProcessTrusted()) throw new Error('not allowed assistive access');",
       'function press(down) {',
       '  var flags = down ? 0xa00 : 0xb00;',
       `  var data = (${nx} << 16) | ((down ? 0xa : 0xb) << 8);`,

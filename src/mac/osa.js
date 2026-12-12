@@ -25,7 +25,7 @@ function explain(stderr) {
     return Object.assign(new Error('Allow Alun to control other apps: System Settings > Privacy & Security > Automation'), { permission: 'automation' });
   }
   if (/-25211|-1719|1002|not allowed to send keystrokes|assistive access|not allowed assistive/i.test(s)) {
-    return Object.assign(new Error('Allow Alun to press keys: System Settings > Privacy & Security > Accessibility, then turn Alun on'), { permission: 'accessibility' });
+    return Object.assign(new Error('Allow Alun to press keys: System Settings > Privacy & Security > Accessibility, then turn Alun on. If it is already on, turn it off and on again (needed after each update)'), { permission: 'accessibility' });
   }
   return new Error(s.split('\n')[0].slice(0, 200) || 'failed');
 }

@@ -89,6 +89,14 @@ Pages wired down:                         90000.`;
     console.log('  this Mac:', JSON.stringify(chip.chip));
   }
 
+  /* ---- deck media buttons ---- */
+  const MM = require('../src/mac/media');
+  const MK = require('../src/mac/keys');
+  for (const key of Object.keys(MK.NX)) assert(MM.VERBS[MM.BUTTON_VERBS[key]], `${key} maps to a player command`);
+  assert(MK.mediaScript('play_pause').source.includes('AXIsProcessTrusted'), 'a media key without permission fails out loud');
+  const { explain } = require('../src/mac/osa');
+  assert.strictEqual(explain('execution error: Error: Error: not allowed assistive access (-2700)').permission, 'accessibility');
+
   /* ---- updates ---- */
   assert(U.cmpVersion('1.10.0', '1.9.0') > 0 && U.cmpVersion('1.4.0', '1.4.0') === 0 && U.cmpVersion('1.3.3', '1.4.0') < 0);
   const man = { version: '1.4.0', files: { arm64: { name: 'Alun-1.4.0-mac-arm64.zip', sha512: 'QUJD', size: 3 }, x64: { name: 'Alun-1.4.0-mac-x64.zip', sha512: 'QUJD', size: 3 } } };
