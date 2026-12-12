@@ -30,7 +30,7 @@ const currentOrient = () => (window.innerWidth >= window.innerHeight ? 'landscap
 
 function toast(t) {
   const el = $('#toast'); el.textContent = t; el.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200);
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), Math.min(9000, 2200 + String(t).length * 45)); // long enough to read a whole instruction
 }
 
 function connect() {

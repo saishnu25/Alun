@@ -327,7 +327,7 @@ function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminT
         const action = findAction(store.layout, m.id);
         if (!action) return send(ws, { t: 'ack', id: m.id, ok: false, err: 'unknown button' });
         try { await actions.run(action); send(ws, { t: 'ack', id: m.id, ok: true }); }
-        catch (e) { console.log('[action]', e.message); send(ws, { t: 'ack', id: m.id, ok: false, err: String(e.message).slice(0, 80) }); }
+        catch (e) { console.log('[action]', e.message); send(ws, { t: 'ack', id: m.id, ok: false, err: String(e.message).slice(0, 220) }); }
       }
     });
     ws.on('close', () => clients.delete(c));

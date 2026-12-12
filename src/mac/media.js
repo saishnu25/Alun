@@ -24,10 +24,12 @@ function runningPlayers() {
   });
 }
 
-// the little bit that differs between the two players
+// the little bit that differs between the two players. `get` makes the player hand over the number: Spotify refuses
+// to work on `duration of t` itself ("Can't make duration of current track into type real"), and that error, inside
+// the try, used to make every poll say nothing was playing
 const SPEC = {
-  Spotify: { state: 'player state as text', dur: '(round (duration of t))', id: 'id of t', ok: 'pst is not "stopped"' },
-  Music: { state: 'player state as text', dur: '(round ((duration of t) * 1000))', id: 'persistent ID of t', ok: 'pst is "playing" or pst is "paused"' },
+  Spotify: { state: 'player state as text', dur: '((get duration of t) as integer)', id: 'id of t', ok: 'pst is not "stopped"' },
+  Music: { state: 'player state as text', dur: '(round (((get duration of t) as real) * 1000))', id: 'persistent ID of t', ok: 'pst is "playing" or pst is "paused"' },
 };
 
 /** AppleScript that prints one line per running player: app, state, title, artist, album, length (ms), position (ms), id. */

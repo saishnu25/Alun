@@ -27,6 +27,8 @@ function explain(stderr) {
   if (/-25211|-1719|1002|not allowed to send keystrokes|assistive access|not allowed assistive/i.test(s)) {
     return Object.assign(new Error('Allow Alun to press keys: System Settings > Privacy & Security > Accessibility, then turn Alun on. If it is already on, turn it off and on again (needed after each update)'), { permission: 'accessibility' });
   }
+  const own = /execution error: (.*) \(501\)/.exec(s); // a message one of Alun's own scripts raised for people to read
+  if (own) return new Error(own[1]);
   return new Error(s.split('\n')[0].slice(0, 200) || 'failed');
 }
 

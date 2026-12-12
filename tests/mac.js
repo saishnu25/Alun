@@ -97,6 +97,15 @@ Pages wired down:                         90000.`;
   const { explain } = require('../src/mac/osa');
   assert.strictEqual(explain('execution error: Error: Error: not allowed assistive access (-2700)').permission, 'accessibility');
 
+  /* ---- shortcuts opened as apps, volume on outputs without one ---- */
+  assert.strictEqual(MK.appForCombo('ctrl+up'), 'Mission Control');
+  assert.strictEqual(MK.appForCombo('cmd+shift+4'), 'Screenshot');
+  assert.strictEqual(MK.appForCombo('shift+cmd+5'), 'Screenshot', 'the order of the keys does not matter');
+  assert.strictEqual(MK.appForCombo('cmd+space'), null);
+  assert.strictEqual(MK.appForCombo('nonsense+key'), null);
+  assert(MK.mediaScript('vol_up').source.includes('missing value') && MK.mediaScript('mute').source.includes('missing value'));
+  assert.strictEqual(explain('52:56: execution error: This sound output has no volume. (501)').message, 'This sound output has no volume.');
+
   /* ---- updates ---- */
   assert(U.cmpVersion('1.10.0', '1.9.0') > 0 && U.cmpVersion('1.4.0', '1.4.0') === 0 && U.cmpVersion('1.3.3', '1.4.0') < 0);
   const man = { version: '1.4.0', files: { arm64: { name: 'Alun-1.4.0-mac-arm64.zip', sha512: 'QUJD', size: 3 }, x64: { name: 'Alun-1.4.0-mac-x64.zip', sha512: 'QUJD', size: 3 } } };

@@ -89,7 +89,11 @@ class Actions {
   }
 
   keys(combo) {
-    if (IS_MAC) return runOsa(mac.keyScript(combo)).then(() => {});
+    if (IS_MAC) {
+      const app = mac.appForCombo(combo); // Mission Control, Screenshot: open the app, which needs no permission
+      if (app) return this._detached('open', ['-a', app]);
+      return runOsa(mac.keyScript(combo)).then(() => {});
+    }
     const codes = parseCombo(combo);
     return this._send('K ' + codes.map(([vk, ext]) => `${vk}:${ext}`).join(','));
   }

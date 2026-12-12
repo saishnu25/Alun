@@ -14,7 +14,7 @@ html, body { position: fixed; inset: 0; width: 100%; max-width: 100%; }
 #stage { flex: 1; min-height: 0; min-width: 0; width: 100%; padding: 0 5px 5px; position: relative; overflow: hidden; }
 #stage > .lay { position: absolute; inset: 0 5px 5px; width: auto; height: auto; }
 
-#toast { position: fixed; left: 50%; bottom: calc(10px + var(--sb)); transform: translateX(-50%); background: #2a1118; border: 1px solid var(--hot); color: #ffc2d2; padding: 6px 12px; border-radius: 10px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast { position: fixed; left: 50%; bottom: calc(10px + var(--sb)); transform: translateX(-50%); background: #2a1118; border: 1px solid var(--hot); color: #ffc2d2; padding: 6px 12px; border-radius: 10px; font-size: 12px; max-width: min(560px, 90vw); text-align: center; line-height: 1.35; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #toast.show { opacity: 1; }
 
 #login { position: fixed; inset: 0; background: var(--bg); display: grid; place-items: center; z-index: 10; }

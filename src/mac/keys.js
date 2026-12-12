@@ -47,6 +47,20 @@ function parseMacCombo(combo) {
   return { mods, code };
 }
 
+/* System shortcuts that macOS can open as an app instead, so they work without the Accessibility permission (and the
+   key presses System Events sends are often ignored for these anyway). Normalised combos -> the app to open. */
+const AS_APP = {
+  'control+126': 'Mission Control',   // ctrl+up
+  'command+shift+21': 'Screenshot',   // cmd+shift+4
+  'command+shift+23': 'Screenshot',   // cmd+shift+5
+};
+/** The app that does what a combo does, or null. */
+function appForCombo(combo) {
+  let p;
+  try { p = parseMacCombo(combo); } catch { return null; }
+  return AS_APP[[...p.mods].sort().join('+') + '+' + p.code] || null;
+}
+
 /** AppleScript that presses the combination. */
 function keyScript(combo) {
   const { mods, code } = parseMacCombo(combo);
@@ -84,10 +98,15 @@ function mediaKeyScript(nx) {
 }
 
 const VOLUME_STEP = 100 / 16; // the same size of step the keyboard keys take
+// Some outputs (an HDMI or DisplayPort monitor, many USB interfaces) have no volume macOS can set: it reports
+// "missing value", and the keyboard's volume keys do nothing there either. Say so instead of a type error.
+const NO_VOLUME = 'error "This sound output (such as a monitor on HDMI) has no volume your Mac can change. Use the monitor\'s own buttons, or pick another output in Sound settings." number 501';
 const volumeScript = (delta) => ({
   lang: 'AppleScript',
   source: [
-    'set v to (output volume of (get volume settings)) + ' + delta,
+    'set cur to output volume of (get volume settings)',
+    'if cur is missing value then ' + NO_VOLUME,
+    'set v to cur + ' + delta,
     'if v > 100 then set v to 100',
     'if v < 0 then set v to 0',
     'set volume output volume v',
@@ -95,7 +114,11 @@ const volumeScript = (delta) => ({
 });
 const MUTE = {
   lang: 'AppleScript',
-  source: 'set volume output muted (not (output muted of (get volume settings)))',
+  source: [
+    'set m to output muted of (get volume settings)',
+    'if m is missing value then ' + NO_VOLUME,
+    'set volume output muted (not m)',
+  ].join('\n'),
 };
 
 /** The script for a "media key" button (play_pause, next, prev, vol_up, vol_down, mute). */
@@ -110,4 +133,4 @@ function mediaScript(key) {
 // Lock the screen: Control + Command + Q
 const lockScript = () => keyScript('ctrl+cmd+q');
 
-module.exports = { parseMacCombo, keyScript, textScript, mediaScript, mediaKeyScript, lockScript, NX };
+module.exports = { parseMacCombo, appForCombo, keyScript, textScript, mediaScript, mediaKeyScript, lockScript, NX };
