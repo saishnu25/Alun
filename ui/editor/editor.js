@@ -802,7 +802,7 @@ async function renderHelper() {
     msg.textContent = r.ok ? 'Done.' : (r.err || 'Failed');
     renderHelper();
   };
-  if (!h.supported) { box.append(el('div', { class: 'help' }, isMac() ? 'On Apple Silicon, Alun reads CPU and GPU use, unified memory, disk and network itself; no helper is needed. Temperatures, fans and FPS are not available on a Mac.' : 'Sensor helper is Windows-only.')); return; }
+  if (!h.supported) { box.append(el('div', { class: 'help' }, isMac() ? 'On Apple Silicon, Alun reads CPU and GPU use, unified memory, disk, network and battery itself; no helper is needed. Temperatures, fans and FPS are not available on a Mac.' : 'Sensor helper is Windows-only.')); return; }
   const state = h.running ? `Running${h.admin ? ' (administrator)' : ', NOT elevated, so some sensors are missing'}${h.version ? ' · v' + h.version : ''}`
     : h.installed ? (waiting ? 'Starting…' : 'Installed but not running') : h.bundled ? 'Not installed yet' : 'Helper not built yet';
   box.append(
@@ -964,6 +964,7 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   $('#tour-btn').onclick = () => runTour();
   if (!token) { document.body.innerHTML = '<p style="padding:30px">Open this editor from the Alun app.</p>'; return; }
   S = await api('GET', '/api/state');
+  $('#beta').hidden = !isMac();
   profileId = S.layout.activeProfile;
   baseline = JSON.stringify(S.layout); updateUndoButtons();
   setSaved('Saved');

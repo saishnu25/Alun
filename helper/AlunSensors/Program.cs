@@ -12,7 +12,7 @@ using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
 
 const string AppName = "AlunSensors";
-const string Version = "1.1.3";
+const string Version = "1.1.4";
 const int Port = 8786;
 
 // Anything that goes wrong is written next to the exe (Program Files: only administrators can change it), so a
@@ -43,7 +43,9 @@ var computer = new Computer
     IsMemoryEnabled = true,
     IsMotherboardEnabled = true,
     IsControllerEnabled = true,
-    IsNetworkEnabled = true,
+    // Off on purpose: LibreHardwareMonitor's network watcher throws on a background thread when an adapter vanishes
+    // (sleep, VPN, Wi-Fi off), which kills the whole process. Alun reads network speed itself.
+    IsNetworkEnabled = false,
     IsStorageEnabled = true,
 };
 // Hardware is opened in the background: on some laptops this takes many seconds (or hangs on a driver), and the

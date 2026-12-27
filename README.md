@@ -52,7 +52,7 @@ Alun is a **menu bar app** on a Mac: it has no Dock icon, and closing its window
 
 **Made for Apple Silicon.** CPU, GPU and memory are one chip there, so Alun shows them that way: the CPU and GPU widgets are named after your chip (e.g. *M4 CPU* and *M4 GPU*) and show its performance and efficiency cores and GPU core count, RAM is *Unified memory*, and the VRAM widget becomes *GPU memory*, the GPU's share of that same pool. There is no separate graphics card, so there is no VRAM, GPU clock or fan to show.
 
-**What works on a Mac:** the live stats (CPU and GPU use, unified memory, disk, network, graph), the button deck (shortcuts, media keys, typing text, opening apps, websites and files, commands, lock, sleep) and the Media player for Spotify and Apple Music. **Not available:** temperatures, fans and the FPS widget; macOS only gives those to apps running as administrator. Shortcut buttons use Mac key names: `cmd`, `alt` (Option), `ctrl`, `shift`.
+**What works on a Mac:** the live stats (CPU and GPU use, unified memory, disk, network, graph), the button deck (shortcuts, media keys, typing text, opening apps, websites and files, commands, lock, sleep) and the Media player for Spotify and Apple Music. Battery charge, temperature, power and cycle count can be shown in the Sensor widget. **Not available:** temperatures, fans and the FPS widget; macOS only gives those to apps running as administrator. Shortcut buttons use Mac key names: `cmd`, `alt` (Option), `ctrl`, `shift`.
 
 ### Windows
 

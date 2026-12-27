@@ -40,6 +40,21 @@ const payload = { app: 'AlunSensors', version: '1.1.2', admin: true, pawnio: tru
   assert.strictEqual(lhm.ok, false);
   assert.strictEqual(lhm.helper, null);
 
+  // a helper that should be running and stops answering is restarted; one the user stopped is left alone
+  const { Helper } = require('../src/helper');
+  const calls = [];
+  const fake = { helper: null, poll: async () => {} };
+  const h = new Helper(fake);
+  h.runTask = async () => { calls.push('run'); fake.helper = {}; return true; };
+  h.endTask = async () => { calls.push('end'); return true; };
+  assert.strictEqual(await h.check(), false, 'never started: nothing to restart');
+  await h.start(); fake.helper = null; calls.length = 0; // it died
+  assert.strictEqual(await h.check(), true);
+  assert.deepStrictEqual(calls, ['end', 'run']);
+  await h.stop(); fake.helper = null; calls.length = 0;
+  assert.strictEqual(await h.check(), false);
+  assert.deepStrictEqual(calls, [], 'stopped by the user');
+
   // the elevated helper lives where only administrators can change it, and its scripts are valid PowerShell
   const { _test } = require('../src/helper');
   const pf = String(process.env.ProgramFiles || 'C:\\Program Files').toLowerCase();

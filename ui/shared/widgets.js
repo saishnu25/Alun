@@ -40,7 +40,7 @@ export function fmtTemp(c, units) {
   return units && units.temp === 'F' ? Math.round(c * 9 / 5 + 32) + '°F' : Math.round(c) + '°C';
 }
 const heat = (c) => (c == null ? '' : c >= 90 ? 'hot' : c >= 80 ? 'warn' : '');
-const loadColor = (v, base) => (v >= 95 ? 'var(--hot)' : v >= 85 ? 'var(--warn)' : base);
+const loadColor = (v, base) => (v >= 95 ? 'var(--hot-ring)' : v >= 85 ? 'var(--warn-ring)' : base);
 
 /* ---------- icons ---------- */
 function iconUrl(icon) {

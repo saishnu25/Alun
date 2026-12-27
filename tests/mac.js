@@ -13,6 +13,18 @@ const { pollScript, parsePoll, controlScript, seekScript, musicArtScript, VERBS 
 const U = require('../src/mac/update');
 
 (async () => {
+  /* ---- battery from ioreg ---- */
+  const MS = require('../src/mac/sensors');
+  const bat = MS.parseBattery(['    "BatteryData" = {"CycleCount"=999}', '    "CurrentCapacity" = 80', '    "MaxCapacity" = 100',
+    '    "Temperature" = 3025', '    "Voltage" = 12000', '    "InstantAmperage" = 18446744073709550616', '    "CycleCount" = 42'].join('\n'));
+  assert.deepStrictEqual(bat, { charge: 80, temp: 30.25, power: 12, cycles: 42 });
+  assert.strictEqual(MS.parseBattery(''), null, 'a desktop Mac has no battery');
+  assert(MS.build(bat).entries.some((e) => e.id === 'Battery / Level / Charge' && e.value === 80));
+  if (process.platform === 'darwin') {
+    const real = await new MS.MacSensors().read(); // a CI machine has no battery: it must not throw
+    console.log('this Mac reports', real.entries.length, 'battery readings');
+  }
+
   /* ---- key combinations ---- */
   assert.deepStrictEqual(K.parseMacCombo('cmd+shift+4'), { mods: ['command', 'shift'], code: 21 });
   assert.deepStrictEqual(K.parseMacCombo('win+d'), { mods: ['command'], code: 2 }, 'win means Command');

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, nativeImage, clipboard, shell, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, clipboard, shell, dialog, ipcMain, powerMonitor } = require('electron');
 const path = require('path');
 const { createApp } = require('./src/app');
 const quitGuard = require('./src/quitguard');
@@ -150,7 +150,7 @@ function buildTray() {
     } }, { type: 'separator' }] : []),
     { label: IS_MAC ? 'Quit Alun' : 'Quit', accelerator: IS_MAC ? 'Command+Q' : undefined, click: () => app.quit() },
   ]));
-  tray.setToolTip(`Alun - ${url() || 'starting…'}`);
+  tray.setToolTip(`Alun${IS_MAC ? ' (Beta)' : ''} - ${url() || 'starting…'}`);
 }
 
 function trayImage() {
@@ -179,6 +179,9 @@ async function start() {
   applyLogin(core.store.settings.startWithWindows);
   setupUpdates();
   core.helper.startAndVerify().catch(() => {}); // sensor helper runs only while Alun runs
+  const checkHelper = () => core.helper.check().catch(() => {});
+  setInterval(checkHelper, 15000).unref(); // bring it back if it dies while Alun is running
+  powerMonitor.on('resume', () => setTimeout(checkHelper, 5000));
   tray = new Tray(trayImage());
   tray.on('click', showWindow);
   buildTray();

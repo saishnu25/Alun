@@ -125,7 +125,11 @@ async function taskInfo(name) {
 
 class Helper {
   /** @param lhm the Lhm poller (tells us whether the helper is answering) */
-  constructor(lhm) { this.lhm = lhm; }
+  constructor(lhm) {
+    this.lhm = lhm;
+    this.wanted = false; // true while the helper should be running: started, and not stopped by the user since
+    this.busy = false;   // installing, removing or already restarting: leave the task alone
+  }
 
   async status() {
     if (!isWin) return { supported: false };
@@ -167,9 +171,11 @@ class Helper {
     const src = bundledExe();
     if (!src) throw new Error('AlunSensors.exe has not been built yet. Run helper\\build-helper.bat first (see README).');
     const user = `${process.env.USERDOMAIN || ''}\\${process.env.USERNAME || os.userInfo().username}`.replace(/^\\/, '');
-    const r = await elevated(installScript({ src, dir: installDir(), user, notices: path.dirname(src) }));
+    this.busy = true;
+    const r = await elevated(installScript({ src, dir: installDir(), user, notices: path.dirname(src) })).finally(() => { this.busy = false; });
     if (r.code === 1223) throw new Error('Cancelled: administrator approval is needed once to read hardware sensors.');
     if (r.code !== 0) throw new Error((r.err || r.out || 'install failed').trim().slice(0, 300));
+    this.wanted = true;
     await this.waitRunning();
     return true;
   }
@@ -188,12 +194,20 @@ class Helper {
 
   async remove() {
     if (!isWin) throw new Error('Windows only');
-    const r = await elevated(removeScript(installDir()));
+    this.busy = true;
+    const r = await elevated(removeScript(installDir())).finally(() => { this.busy = false; });
     if (r.code === 1223) throw new Error('Cancelled.');
+    this.wanted = false;
     return true;
   }
 
   async start() {
+    const ok = await this.runTask();
+    if (ok) this.wanted = true;
+    return ok;
+  }
+
+  async runTask() {
     for (const t of [TASK, ...LEGACY_TASKS]) { if ((await run('schtasks.exe', ['/Run', '/TN', t])).code === 0) return true; }
     return false;
   }
@@ -207,9 +221,26 @@ class Helper {
     return this.waitRunning(20000);
   }
   async stop() {
+    this.wanted = false;
+    return this.endTask();
+  }
+  async endTask() {
     let any = false;
     for (const t of [TASK, ...LEGACY_TASKS]) { if ((await run('schtasks.exe', ['/End', '/TN', t])).code === 0) any = true; }
     return any;
+  }
+
+  /** Restarts a helper that should be running but no longer answers (it crashed, or hung across a sleep). */
+  async check() {
+    if (!this.wanted || this.busy) return false;
+    this.busy = true;
+    try {
+      await this.lhm.poll();
+      if (this.lhm.helper || !this.wanted) return false;
+      await this.endTask(); // a hung one would make Windows ignore the new start
+      if (!(await this.runTask())) return false;
+      return await this.waitRunning(20000);
+    } finally { this.busy = false; }
   }
 }
 

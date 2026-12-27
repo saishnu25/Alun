@@ -5,6 +5,20 @@
 
 export const RELEASES = [
   {
+    version: '1.6.0',
+    platform: 'win32',
+    steps: [
+      { tab: 'settings', target: '#helper-sec', side: 'top', title: 'Sensors stay on after sleep', text: 'The sensor helper could crash when your PC went to sleep. If you use it, press Repair / update here once (one administrator prompt) to get the fix. Alun now also restarts it if it ever stops.' },
+    ],
+  },
+  {
+    version: '1.6.0',
+    platform: 'darwin',
+    steps: [
+      { title: 'Battery readings', text: 'Add a Sensor widget and pick your battery\'s charge, temperature, power or cycle count.' },
+    ],
+  },
+  {
     version: '1.5.0',
     platform: 'darwin',
     steps: [

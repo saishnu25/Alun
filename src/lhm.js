@@ -115,7 +115,8 @@ function summarize(entries) {
 }
 
 class Lhm {
-  constructor(getUrl, getHelperUrl = () => 'http://127.0.0.1:8786') {
+  constructor(getUrl, getHelperUrl = () => 'http://127.0.0.1:8786', local = null) {
+    this.local = local;        // macOS: reads the system's own counters when there is no server to ask
     this.getUrl = getUrl;
     this.getHelperUrl = getHelperUrl;
     this.source = null;        // 'helper' | 'lhm' | null
@@ -162,7 +163,7 @@ class Lhm {
       }
     }
     const url = this.getUrl();
-    if (!url) { this.ok = false; this.source = null; this.entries = []; this.summary = {}; return; }
+    if (!url) return this.pollLocal();
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(1800) });
       const data = await r.json();
@@ -170,9 +171,18 @@ class Lhm {
       this.summary = summarize(this.entries);
       this.source = 'lhm'; this.ok = true; this.warned = false;
     } catch (e) {
-      this.ok = false; this.source = null; this.entries = []; this.summary = {};
-      if (!this.warned) { console.log(`[sensors] no helper and no LibreHardwareMonitor at ${url}`); this.warned = true; }
+      await this.pollLocal();
+      if (!this.local && !this.warned) { console.log(`[sensors] no helper and no LibreHardwareMonitor at ${url}`); this.warned = true; }
     }
+  }
+
+  /** No helper and no LibreHardwareMonitor: the Mac's own readings, or nothing. */
+  async pollLocal() {
+    const r = this.local ? await this.local.read() : null;
+    this.entries = r ? r.entries : [];
+    this.summary = r ? r.summary : {};
+    this.ok = this.entries.length > 0;
+    this.source = this.ok ? 'mac' : null;
   }
 
   sensor(id) { return this.entries.find((e) => e.id === id) || null; }

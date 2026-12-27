@@ -4,8 +4,9 @@
   --line: color-mix(in srgb, var(--text) 12%, var(--card));
   --card2: color-mix(in srgb, var(--text) 8%, var(--card));
   --warn: #f5a524; --hot: #f31260; --ok: #1db954;
+  --warn-ring: #d4860b; --hot-ring: #c20e4d; /* the usage rings run a shade darker than the warning text */
 }
-[data-mode=light] { --warn: #c77700; --ok: #14893f; }
+[data-mode=light] { --warn: #c77700; --warn-ring: #a35f00; --ok: #14893f; }
 .lay { position: relative; width: 100%; height: 100%; }
 .cell { position: absolute; padding: 3px; }
 
