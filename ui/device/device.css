@@ -26,19 +26,8 @@ html, body { position: fixed; inset: 0; width: 100%; max-width: 100%; }
 #loginform button { width: 100%; font: inherit; font-weight: 600; padding: 11px; border-radius: 12px; border: 0; background: var(--cpu); color: #04101f; }
 .err { color: var(--hot) !important; min-height: 1em; }
 
-#gear { background: none; border: 0; color: var(--muted); padding: 4px; margin: 0 -4px 0 0; display: grid; place-items: center; }
-#gear:active { color: var(--text); }
-#loginform button.alt, #sheet button.alt { background: var(--card); color: var(--text); border: 1px solid var(--line); }
-#sheet button.danger { color: var(--hot); }
-#sheet button.plain { background: none; color: var(--muted); border: 0; }
-#sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 20; }
-#sheet[hidden], #scanner[hidden] { display: none; }
-#sheet .card { width: min(340px, 88vw); max-height: 92vh; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 10px; }
-#sheet h3 { margin: 0; font-size: 17px; }
-#sheet dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 13px; }
-#sheet dt { color: var(--muted); }
-#sheet dd { margin: 0; text-align: right; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-#sheet button { font: inherit; font-weight: 600; padding: 11px; border-radius: 12px; border: 0; background: var(--cpu); color: #04101f; }
+#loginform button.alt { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+#scanner[hidden] { display: none; }
 #scanner { position: fixed; inset: 0; background: #000; z-index: 30; display: grid; place-items: center; color: #fff; }
 #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #scanner .frame { position: relative; width: min(64vw, 64vh, 280px); aspect-ratio: 1; border: 3px solid rgba(255,255,255,.9); border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); }

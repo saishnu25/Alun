@@ -54,7 +54,7 @@ function connect() {
   sock.onerror = () => sock.close();
 }
 
-function showLogin(err) { $('#login').hidden = false; $('#loginerr').textContent = err; $('#sheet').hidden = true; }
+function showLogin(err) { $('#login').hidden = false; $('#loginerr').textContent = err; }
 $('#loginform').addEventListener('submit', (e) => {
   e.preventDefault();
   pin = $('#pin').value.trim(); store.set('pin', pin); authFailed = false;
@@ -115,31 +115,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { wa
 document.addEventListener('touchstart', () => {}, { passive: true }); // iPhone Safari only shows :active (the pressed look) when a touch listener exists
 ['gesturestart', 'gesturechange'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault()));
 
-/* ---------------- connection sheet ---------------- */
-function stateText() {
-  if (!pin) return 'Signed out';
-  return ws && ws.readyState === 1 ? 'Connected' : ws && ws.readyState === 0 ? 'Connecting…' : 'Offline';
-}
-function openSheet() {
-  $('#s-host').textContent = $('#host').textContent === 'Alun' ? '-' : $('#host').textContent;
-  $('#s-addr').textContent = location.host;
-  $('#s-state').textContent = stateText();
-  $('#sheet').hidden = false;
-}
-const closeSheet = () => { $('#sheet').hidden = true; };
-function disconnect() {
-  clearTimeout(retry);
-  pin = ''; store.set('pin', ''); authFailed = false;
-  if (ws) { const old = ws; ws = null; try { old.close(); } catch {} }
-  setOnline(false); $('#host').textContent = 'Alun';
-  showLogin('');
-}
-$('#gear').onclick = openSheet;
-$('#s-close').onclick = closeSheet;
-$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
-$('#s-reconnect').onclick = () => { authFailed = false; closeSheet(); connect(); };
-$('#s-disconnect').onclick = disconnect;
-$('#s-scan').onclick = () => { closeSheet(); scan(); };
 $('#loginscan').onclick = () => scan();
 
 /* ---------------- QR scanner (camera) ---------------- */

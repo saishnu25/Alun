@@ -868,7 +868,7 @@ async function renderConnect() {
         el('div', { class: 'btns' },
           el('button', { class: 'btn sm', onclick: async () => { const r = await api('POST', '/api/regenerate-pin'); S.settings.pin = r.pin; renderConnect(); } }, 'New PIN'),
           el('button', { class: 'btn sm', onclick: () => navigator.clipboard && navigator.clipboard.writeText(S.info.urls[0] || '') }, 'Copy URL')),
-        el('div', { class: 'help' }, 'Then add it to your Home Screen (iPhone: Share, Add to Home Screen. Android: menu, Install app or Add to Home screen) for a full-screen app. A new PIN signs out all devices. The gear on the device lets it disconnect, or scan a code to switch to another PC.'))),
+        el('div', { class: 'help' }, 'Then add it to your Home Screen (iPhone: Share, Add to Home Screen. Android: menu, Install app or Add to Home screen) for a full-screen app. A new PIN signs out all devices.'))),
     el('div', { class: 'sec' }, el('h3', {}, 'Live status'),
       el('div', { class: 'status-list', id: 'live-status' }, ...liveStatusRows(stt))),
   );
