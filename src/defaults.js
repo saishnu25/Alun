@@ -136,6 +136,7 @@ function defaultSettings() {
     interval: 1000,
     lhmUrl: 'http://localhost:8085/data.json',
     tempUnit: 'C',
+    clock: 'auto',        // the top bar's time: 'auto' follows each device, or '12' / '24'
     startWithWindows: false,
     closeToTray: false,
     tourSeen: false,

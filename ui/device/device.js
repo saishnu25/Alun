@@ -65,6 +65,8 @@ function onLayout(m) {
   const activeChanged = msg && msg.active !== m.active;
   msg = m;
   units.temp = m.units.temp;
+  units.clock = m.units.clock;
+  tickClock();
   applyTheme(document.documentElement, m.layout.theme);
   const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = m.layout.theme.bg;
   const ids = m.layout.profiles.map((p) => p.id);
@@ -108,7 +110,12 @@ const onResize = () => { clearTimeout(rz); rz = setTimeout(() => { if (msg && cu
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', onResize);
 
-setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }, 1000);
+function tickClock() {
+  const o = { hour: '2-digit', minute: '2-digit' };
+  if (units.clock === '12' || units.clock === '24') o.hourCycle = units.clock === '12' ? 'h12' : 'h23';
+  $('#clock').textContent = new Date().toLocaleTimeString([], o);
+}
+setInterval(tickClock, 1000);
 
 async function wake() { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (!ws || ws.readyState > 1) connect(); } });

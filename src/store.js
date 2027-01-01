@@ -195,6 +195,7 @@ class Store extends EventEmitter {
     if ('interval' in s) out.interval = int(s.interval, 250, 10000, 1000);
     if ('lhmUrl' in s) out.lhmUrl = /^https?:\/\//.test(s.lhmUrl) || s.lhmUrl === '' ? str(s.lhmUrl, 300) : 'http://localhost:8085/data.json';
     if ('tempUnit' in s) out.tempUnit = s.tempUnit === 'F' ? 'F' : 'C';
+    if ('clock' in s) out.clock = s.clock === '12' || s.clock === '24' ? s.clock : 'auto';
     if ('startWithWindows' in s) out.startWithWindows = !!s.startWithWindows;
     if ('closeToTray' in s) out.closeToTray = !!s.closeToTray;
     if ('tourSeen' in s) out.tourSeen = !!s.tourSeen;

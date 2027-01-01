@@ -53,7 +53,7 @@ function createServer({ store, stats, lhm, helper, media, actions, uiDir, adminT
   const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
   const layoutMsg = () => ({
     t: 'layout', layout: publicLayout(store.layout), active: store.layout.activeProfile,
-    units: { temp: store.settings.tempUnit },
+    units: { temp: store.settings.tempUnit, clock: store.settings.clock },
   });
   const info = () => {
     const ips = lanIps();

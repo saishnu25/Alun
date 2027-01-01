@@ -387,7 +387,11 @@ function renderDeviceBar(width) {
   $('#devprofile').hidden = S.layout.profiles.length < 2;
   $('#devprofile').textContent = profile().name;
 }
-function tickClock() { $('#devclock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+function tickClock() {
+  const o = { hour: '2-digit', minute: '2-digit' }, c = S && S.settings.clock;
+  if (c === '12' || c === '24') o.hourCycle = c === '12' ? 'h12' : 'h23';
+  $('#devclock').textContent = new Date().toLocaleTimeString([], o);
+}
 tickClock(); setInterval(tickClock, 1000);
 
 function renderCanvas() {
@@ -698,6 +702,7 @@ function renderSettings() {
     el('h2', {}, 'Settings'),
     el('div', { class: 'sec' }, el('h3', {}, 'General'),
       row('Temperature', selectIn([['C', '°C'], ['F', '°F']], st.tempUnit, (v) => { saveSettings({ tempUnit: v }, true); units.temp = v; renderCanvas(); })),
+      row('Top bar time', selectIn([['auto', 'Follow each device'], ['12', '12-hour'], ['24', '24-hour']], st.clock || 'auto', (v) => { saveSettings({ clock: v }, true); S.settings.clock = v; tickClock(); })),
       row('Update rate', selectIn([[500, 'Fast (0.5 s)'], [1000, 'Normal (1 s)'], [2000, 'Relaxed (2 s)']], st.interval, (v) => saveSettings({ interval: +v }, true))),
       check(isMac() ? 'Open Alun when I log in' : 'Start Alun when Windows starts', st.startWithWindows, (v) => saveSettings({ startWithWindows: v }, true)),
       ...(isMac() ? [
