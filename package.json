@@ -20,7 +20,7 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "electron": "^45.0.0"
+    "electron": "^45.8.2"
   },
   "build": {
     "appId": "com.saishnu.sinus",
