@@ -110,7 +110,7 @@ function ringWidget(type, w, ctx) {
         if (d.clock) lines.push(`<b>${Math.round(d.clock)}</b> MHz`);
         const l2 = [];
         if (d.power) l2.push(`<b>${Math.round(d.power)}</b> W`);
-        if (d.fan != null) l2.push(`fan <b>${d.fan}</b>%`);
+        if (d.fan != null) l2.push(`Fan <b>${d.fan}</b>%`);
         if (l2.length) lines.push(l2.join(' · '));
       } else {
         if (d.freq) lines.push(`<b>${(d.freq / 1000).toFixed(2)}</b> GHz`);

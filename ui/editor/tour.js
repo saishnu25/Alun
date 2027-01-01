@@ -14,7 +14,11 @@ const STEPS = [
   { title: 'You are all set', text: 'Replay this tour any time with the ? button at the top, or from Settings, Help.' },
 ];
 
-export function startTour({ steps = STEPS, switchTab, onDone }) {
+/* a Mac has no sensor helper, is not a "PC" and uses the Command key */
+const forMac = (steps) => steps.filter((s) => s.target !== '#helper-sec').map((s) => ({ ...s, text: s.text.replace(/\bPC\b/g, 'Mac').replace('Ctrl+Z / Ctrl+Y', '⌘Z / ⇧⌘Z') }));
+
+export function startTour({ steps = STEPS, switchTab, onDone, mac }) {
+  if (mac) steps = forMac(steps);
   const root = document.createElement('div');
   root.id = 'tour';
   root.innerHTML = '<div class="tour-block"></div><div class="tour-spot"></div><div class="tour-card" role="dialog" aria-modal="true" aria-live="polite"></div>';

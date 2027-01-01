@@ -101,7 +101,15 @@ input[type=checkbox] { accent-color: var(--e-accent); }
 #center { min-height: 0; display: flex; flex-direction: column; min-width: 0; background: radial-gradient(circle at 50% 40%, var(--e-panel), var(--e-bg)); position: relative; }
 #stagewrap { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; position: relative; }
 #frame { padding: 12px; background: #000; border: 2px solid color-mix(in srgb, var(--e-text) 22%, #000); border-radius: 34px; transform-origin: center; flex: none; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-#canvas { position: relative; background: var(--bg); color: var(--text); border-radius: 16px; overflow: hidden;
+#screen { background: var(--bg); color: var(--text); border-radius: 22px; overflow: hidden; }
+#devbar { height: 46px; padding: 4px 6px 0 14px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); user-select: none; }
+#devbar .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--e-ok); box-shadow: 0 0 8px var(--e-ok); }
+#devbar .grow { flex: 1; }
+#devhost { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#devprofile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; color: var(--text); }
+#devprofile[hidden] { display: none; }
+#devhome { width: 64px; height: 40px; border-radius: 12px; background: var(--card); color: var(--text); display: grid; place-items: center; flex: none; font-size: 22px; }
+#canvas { position: relative; background: var(--bg); color: var(--text); border-radius: 0; overflow: hidden;
   background-image: linear-gradient(to right, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px);
   background-size: calc(100% / var(--cols)) calc(100% / var(--rows)); }
 #canvas .lay { position: absolute; inset: 0; padding: 0; }

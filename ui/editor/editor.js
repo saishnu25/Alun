@@ -38,6 +38,7 @@ let view = null, lastStats = null;
 let sensorCache = null, iconIndex = null;
 const units = { temp: 'C' };
 const STAGE = { landscape: { w: 740, h: 335 }, portrait: { w: 370, h: 730 } };
+const BAR = 46; // the top bar a phone shows above the layout
 
 const profile = () => S.layout.profiles.find((p) => p.id === profileId) || S.layout.profiles[0];
 const curSet = () => profile().layouts[orient];
@@ -333,7 +334,7 @@ function addWidget(type) {
 function fitFrame() {
   const wrap = $('#stagewrap'), frame = $('#frame');
   const st = STAGE[orient];
-  const fw = st.w + 24 + 4, fh = st.h + 24 + 4;
+  const fw = st.w + 24 + 4, fh = st.h + BAR + 24 + 4;
   const k = Math.min((wrap.clientWidth - 30) / fw, (wrap.clientHeight - 30) / fh, 1.6);
   frame.style.transform = `scale(${Math.max(0.2, k)})`;
   frame.style.margin = `${(fh * (k - 1)) / 2}px ${(fw * (k - 1)) / 2}px`;
@@ -377,6 +378,18 @@ function applyTabsMode() {
   requestAnimationFrame(() => { moveInd(); setTimeout(moveInd, 60); });
 }
 
+/* the phone's top bar, so the preview looks like the screen in your hand */
+function renderDeviceBar(width) {
+  const screen = $('#screen');
+  applyTheme(screen, S.layout.theme);
+  screen.style.width = width + 'px';
+  $('#devhost').textContent = S.host || 'This computer';
+  $('#devprofile').hidden = S.layout.profiles.length < 2;
+  $('#devprofile').textContent = profile().name;
+}
+function tickClock() { $('#devclock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+tickClock(); setInterval(tickClock, 1000);
+
 function renderCanvas() {
   const canvas = $('#canvas'), s = curSet(), st = STAGE[orient];
   canvas.style.width = st.w + 'px'; canvas.style.height = st.h + 'px';
@@ -385,6 +398,7 @@ function renderCanvas() {
   applyTheme(canvas, S.layout.theme);
   canvas.style.background = S.layout.theme.bg;
   applyMode();
+  renderDeviceBar(st.w);
   let lay = canvas.querySelector('.lay');
   if (view) view.destroy();
   if (!lay) { lay = el('div'); canvas.append(lay); }
@@ -482,7 +496,7 @@ function renderProps() {
         el('li', {}, 'Drag a widget to move it. Others slide out of the way, or swap places.'),
         el('li', {}, 'Drag any corner of the selected widget to resize.'),
         el('li', {}, 'Arrow keys nudge, Shift+arrows resize, Delete removes.'),
-        el('li', {}, 'Ctrl+Z / Ctrl+Y undo and redo.'),
+        el('li', {}, isMac() ? '⌘Z undo, ⇧⌘Z redo.' : 'Ctrl+Z / Ctrl+Y undo and redo.'),
         el('li', {}, 'Faded tiles on the left are widgets already on this screen.'))));
     return;
   }
@@ -704,12 +718,12 @@ function renderSettings() {
       portRow(st),
       el('div', { class: 'help' }, 'Type a port (or press the dice for a random one), then Apply. The server restarts and the app reopens here; re-add the device shortcut afterwards.'),
       el('div', { class: 'help' + (S.info && !S.info.https ? ' warn' : '') }, S.info && !S.info.https
-        ? 'HTTPS could not start on this PC, so devices are using plain http for now. Restart Alun to try again.'
+        ? `HTTPS could not start on this ${isMac() ? 'Mac' : 'PC'}, so devices are using plain http for now. Restart Alun to try again.`
         : 'Devices always connect over HTTPS, so what travels over your Wi-Fi (including the PIN) is encrypted. Alun makes its own certificate, so the first time, your device shows a "not private / not secure" warning: choose Advanced (on iPhone: Show Details), then continue to the address.'),
-      row('LibreHardwareMonitor URL (fallback)', textIn(st.lhmUrl, (v) => saveSettings({ lhmUrl: v }), 'http://localhost:8085/data.json')),
-      el('div', { class: 'help' }, 'Only used if the built-in sensor helper is not running. You can ignore this.'),
+      ...(isMac() ? [] : [row('LibreHardwareMonitor URL (fallback)', textIn(st.lhmUrl, (v) => saveSettings({ lhmUrl: v }), 'http://localhost:8085/data.json')),
+      el('div', { class: 'help' }, 'Only used if the built-in sensor helper is not running. You can ignore this.')]),
     ),
-    el('div', { class: 'sec', id: 'helper-sec' }, el('h3', {}, 'Hardware Sensors (Built-In)')),
+    isMac() ? '' : el('div', { class: 'sec', id: 'helper-sec' }, el('h3', {}, 'Hardware Sensors (Built-In)')),
     el('div', { class: 'sec', id: 'updates-sec' }, el('h3', {}, 'Updates')),
     el('div', { class: 'sec' }, el('h3', {}, 'Backup'),
       el('div', { class: 'btns' },
@@ -719,8 +733,9 @@ function renderSettings() {
     el('div', { class: 'sec' }, el('h3', {}, 'About'),
       el('div', { class: 'help' }, `Alun${S.version ? ' v' + S.version : ''}${isMac() ? ' (Mac beta)' : ''}: a side-screen dashboard and button deck for your ${isMac() ? 'Mac' : 'PC'}.`),
       isMac() ? el('div', { class: 'help warn' }, 'The Mac version is a beta: temperatures, fans and FPS are not available on a Mac, and some buttons need permissions in System Settings. If something does not work, please report it on GitHub.') : '',
-      el('div', { class: 'help' }, 'Hardware sensors use LibreHardwareMonitorLib (MPL-2.0). Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.'),
-      el('div', { class: 'btns' },
+      isMac() ? el('div', { class: 'help' }, 'Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.')
+        : el('div', { class: 'help' }, 'Hardware sensors use LibreHardwareMonitorLib (MPL-2.0). Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.'),
+      isMac() ? '' : el('div', { class: 'btns' },
         el('a', { class: 'btn sm', href: 'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor', target: '_blank', rel: 'noreferrer' }, 'LibreHardwareMonitor source'),
         el('a', { class: 'btn sm', href: 'https://pawnio.eu', target: '_blank', rel: 'noreferrer' }, 'PawnIO'))),
     el('div', { class: 'sec', id: 'help-sec' }, el('h3', {}, 'Help'),
@@ -775,6 +790,7 @@ function runTour(steps, after) {
   const back = tabNow();
   startTour({
     steps: steps || undefined,
+    mac: isMac(),
     switchTab: (t) => { const b = document.querySelector(`#tabs button[data-tab=${t}]`); if (b && tabNow() !== t) { b.click(); return true; } return false; },
     onDone: () => {
       touring = false;
@@ -857,7 +873,7 @@ async function renderConnect() {
   const stt = lastStats ? lastStats.status : {};
   P.append(
     el('h2', {}, 'Connect your device'),
-    el('div', { class: 'help' }, 'Device and PC must be on the same Wi-Fi.'),
+    el('div', { class: 'help' }, `Device and ${isMac() ? 'Mac' : 'PC'} must be on the same Wi-Fi.`),
     el('div', { class: 'sec', style: 'display:flex;gap:22px;align-items:center;flex-wrap:wrap' },
       el('div', { class: 'qr' }, el('img', { src: qr.dataUrl })),
       el('div', {},
@@ -883,6 +899,7 @@ function connectWs() {
       lastStats = m; pushHistory(m); view && view.update(m);
       $('#chip-devices').textContent = `${m.status.devices || 0} device${m.status.devices === 1 ? '' : 's'}`;
       $('#chip-devices').className = 'chip ' + (m.status.devices ? 'ok' : '');
+      $('#chip-lhm').hidden = isMac(); // a Mac has no sensor helper to be on or off
       $('#chip-lhm').textContent = m.status.lhm ? 'Sensors on' : 'Sensors off';
       $('#chip-lhm').className = 'chip ' + (m.status.lhm ? 'ok' : 'bad');
       if ($('#tab-connect').classList.contains('on')) refreshLiveStatus();
@@ -964,6 +981,10 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
   $('#tour-btn').onclick = () => runTour();
   if (!token) { document.body.innerHTML = '<p style="padding:30px">Open this editor from the Alun app.</p>'; return; }
   S = await api('GET', '/api/state');
+  if (isMac()) {
+    $('#undo').title = 'Undo (⌘Z)'; $('#redo').title = 'Redo (⇧⌘Z)';
+    $('#hint').textContent = $('#hint').textContent.replace('Ctrl+Z', '⌘Z');
+  }
   $('#beta').hidden = !isMac();
   profileId = S.layout.activeProfile;
   baseline = JSON.stringify(S.layout); updateUndoButtons();
