@@ -20,7 +20,8 @@ You design the whole screen yourself in a built-in drag-and-drop editor.
   commands. Lock, sleep, hibernate, restart and shut down are included (with optional confirmation). On a touch
   screen, swipe left or right to change page (a mouse can drag too). Each tap lights the button's outline in your accent colour straight away.
 - **Full layout editor:** drag to move, drag any corner to resize, a grid you can grow or shrink, landscape and portrait
-  layouts, several profiles (for example Gaming and Work), undo and redo.
+  layouts, several profiles (for example Gaming and Work), undo and redo. The preview is framed like a phone, with its top bar showing the computer name and time.
+- **Top bar time:** Settings > General > **Top bar time** picks 12-hour or 24-hour for the time beside the computer name, or leaves each device to follow its own setting (the default).
 - **Themes:** dark and light, with matching accent colours.
 - **Built-in sensors:** a small helper reads hardware sensors itself, so you don't need to keep another monitoring app open.
 - **Private by design:** no accounts, no telemetry; everything stays on your own network. See [PRIVACY.md](PRIVACY.md).
@@ -150,7 +151,7 @@ See [`.github/workflows/release.yml`](.github/workflows/release.yml). Installed 
 
 - The device needs the PIN and only ever receives button IDs and labels, never the commands behind them.
 - Commands and settings can only be edited from the Alun window on the PC.
-- The device connection is plain HTTP on your home network: **never expose the port to the internet.**
+- The device connection is HTTPS with a certificate Alun makes itself. **Never expose the port to the internet.**
 - Hotkeys can't be sent into windows running as administrator unless Alun is too.
 
 Details and how to report a problem: [SECURITY.md](SECURITY.md).
