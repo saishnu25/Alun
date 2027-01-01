@@ -11,6 +11,9 @@ BASE="https://github.com/$REPO/releases/latest/download"
 if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then
   echo "Alun needs a Mac with Apple Silicon (M1 or newer)." >&2; exit 1
 fi
+if [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 13 ]; then
+  echo "Alun needs macOS 13 or newer." >&2; exit 1
+fi
 ARCH=arm64
 
 TMP=$(mktemp -d)
@@ -37,5 +40,5 @@ rm -rf "$DEST/Alun.app"
 /usr/bin/ditto -x -k "$TMP/$NAME" "$DEST"
 /usr/bin/xattr -cr "$DEST/Alun.app" 2>/dev/null || true
 
-echo "Installed Alun $VERSION in $DEST. (The Mac version is a beta: please report problems at https://github.com/$REPO/issues.)"
+echo "Installed Alun $VERSION in $DEST. Please report problems at https://github.com/$REPO/issues."
 open "$DEST/Alun.app"

@@ -150,7 +150,7 @@ function buildTray() {
     } }, { type: 'separator' }] : []),
     { label: IS_MAC ? 'Quit Alun' : 'Quit', accelerator: IS_MAC ? 'Command+Q' : undefined, click: () => app.quit() },
   ]));
-  tray.setToolTip(`Alun${IS_MAC ? ' (Beta)' : ''} - ${url() || 'starting…'}`);
+  tray.setToolTip(`Alun - ${url() || 'starting…'}`);
 }
 
 function trayImage() {

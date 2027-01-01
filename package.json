@@ -1,7 +1,7 @@
 {
   "name": "alun",
   "productName": "Alun",
-  "version": "1.6.4",
+  "version": "1.6.5",
   "description": "PC stats + stream-deck style controls for your phone, tablet or any smart device, with a built-in layout editor",
   "repository": "github:saishnu25/Alun",
   "main": "main.js",
@@ -93,7 +93,7 @@
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "artifactName": "Alun-${version}-mac-${arch}.${ext}",
-      "minimumSystemVersion": "12.0",
+      "minimumSystemVersion": "13.0",
       "extendInfo": {
         "LSUIElement": true,
         "NSAppleEventsUsageDescription": "Alun uses this to press keys for your buttons and to show and control what Spotify or Music is playing.",

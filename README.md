@@ -29,11 +29,9 @@ You design the whole screen yourself in a built-in drag-and-drop editor.
 
 ## Install
 
-### macOS (beta)
+### macOS
 
-> **The Mac version is a beta.** It is new and has been tested on few real Macs so far. Temperatures, fans and the FPS widget are not available on a Mac, and some buttons need permissions you grant in System Settings. Please [report problems](../../issues).
-
-Alun runs on Apple Silicon Macs (M1 and newer, macOS 12 or newer). There is no Intel build. It is not signed with a paid Apple developer certificate, so macOS treats it as coming from an "unidentified developer". Pick one:
+Alun runs on Apple Silicon Macs (M1 and newer, macOS 13 or newer). There is no Intel build. It is not signed with a paid Apple developer certificate, so macOS treats it as coming from an "unidentified developer". Pick one:
 
 **One command (no warning at all).** In Terminal:
 ```
@@ -53,7 +51,7 @@ Alun is a **menu bar app** on a Mac: it has no Dock icon, and closing its window
 
 **Made for Apple Silicon.** CPU, GPU and memory are one chip there, so Alun shows them that way: the CPU and GPU widgets are named after your chip (e.g. *M4 CPU* and *M4 GPU*) and show its performance and efficiency cores and GPU core count, RAM is *Unified memory*, and the VRAM widget becomes *GPU memory*, the GPU's share of that same pool. There is no separate graphics card, so there is no VRAM, GPU clock or fan to show.
 
-**What works on a Mac:** the live stats (CPU and GPU use, unified memory, disk, network, graph), the button deck (shortcuts, media keys, typing text, opening apps, websites and files, commands, lock, sleep) and the Media player for Spotify and Apple Music. Battery charge, temperature, power and cycle count can be shown in the Sensor widget. **Not available:** temperatures, fans and the FPS widget; macOS only gives those to apps running as administrator. Shortcut buttons use Mac key names: `cmd`, `alt` (Option), `ctrl`, `shift`.
+**What works on a Mac:** the live stats (CPU and GPU use, unified memory, disk, network, graph), the button deck (shortcuts, media keys, typing text, opening apps, websites and files, commands, lock, sleep) and the Media player for Spotify and Apple Music. Battery charge, temperature, power and cycle count can be shown in the Sensor widget. **Not available:** temperatures, fans and the FPS widget; macOS only gives those to apps running as administrator. Shortcut buttons use Mac key names: `cmd`, `alt` (Option), `ctrl`, `shift`. Please [report problems](../../issues).
 
 ### Windows
 

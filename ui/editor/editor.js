@@ -736,8 +736,8 @@ function renderSettings() {
         el('label', { class: 'btn' }, 'Import layout', el('input', { type: 'file', accept: '.json', style: 'display:none', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { const next = await api('PUT', '/api/layout', JSON.parse(await f.text())); if (!next || !next.profiles) throw new Error('bad'); S.layout = next; noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); setSaved('Imported ✓'); } catch { setSaved('Import failed'); } } })),
         el('button', { class: 'btn danger', onclick: async () => { if (!(await askConfirm('Reset layout', 'Replace ALL profiles, layouts and buttons with the defaults?'))) return; S.layout = await api('POST', '/api/reset-layout'); noteChange(); profileId = S.layout.activeProfile; selId = null; renderAll(); } }, 'Reset to defaults'))),
     el('div', { class: 'sec' }, el('h3', {}, 'About'),
-      el('div', { class: 'help' }, `Alun${S.version ? ' v' + S.version : ''}${isMac() ? ' (Mac beta)' : ''}: a side-screen dashboard and button deck for your ${isMac() ? 'Mac' : 'PC'}.`),
-      isMac() ? el('div', { class: 'help warn' }, 'The Mac version is a beta: temperatures, fans and FPS are not available on a Mac, and some buttons need permissions in System Settings. If something does not work, please report it on GitHub.') : '',
+      el('div', { class: 'help' }, `Alun${S.version ? ' v' + S.version : ''}: a side-screen dashboard and button deck for your ${isMac() ? 'Mac' : 'PC'}.`),
+      isMac() ? el('div', { class: 'help' }, 'Temperatures, fans and FPS are not available on a Mac, and some buttons need permissions in System Settings. If something does not work, please report it on GitHub.') : '',
       isMac() ? el('div', { class: 'help' }, 'Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.')
         : el('div', { class: 'help' }, 'Hardware sensors use LibreHardwareMonitorLib (MPL-2.0). Icons: Lucide (ISC) and Simple Icons (CC0). See THIRD-PARTY-NOTICES.md in the app folder for full credits and licence texts.'),
       isMac() ? '' : el('div', { class: 'btns' },
@@ -990,7 +990,6 @@ $('#stagewrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'st
     $('#undo').title = 'Undo (⌘Z)'; $('#redo').title = 'Redo (⇧⌘Z)';
     $('#hint').textContent = $('#hint').textContent.replace('Ctrl+Z', '⌘Z');
   }
-  $('#beta').hidden = !isMac();
   profileId = S.layout.activeProfile;
   baseline = JSON.stringify(S.layout); updateUndoButtons();
   setSaved('Saved');
